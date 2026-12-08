@@ -101,7 +101,7 @@ async function checkFaq(browserContext, label) {
           `FAQ (${label}) #${i + 1}: answer not visible after ${op.name}`
         );
       }
-      if (((await answer.innerText()) ?? "").trim() === "") {
+      if (((await answer.textContent()) ?? "").trim() === "") {
         throw new Error(`FAQ (${label}) #${i + 1}: answer text is empty`);
       }
 

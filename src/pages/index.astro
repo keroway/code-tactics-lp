@@ -17,21 +17,19 @@ import ScrollFadeScript from "../components/ScrollFadeScript.astro";
 <Layout gameJsonLd={true}>
   <SiteHeader />
 
-  <HeroSection />
+  <main id="main" tabindex="-1" class="focus:outline-none">
+    <HeroSection />
 
-  <main
-    id="main"
-    tabindex="-1"
-    class="mx-auto flex max-w-5xl flex-col gap-24 px-6 pb-24 focus:outline-none"
-  >
-    <ConceptSection />
-    <HowToPlaySection />
-    <FeaturesSection />
-    <ProgramSection />
-    <HowItWorksSection />
-    <RoadmapSection />
-    <FaqSection />
-    <FooterCta />
+    <div class="mx-auto flex max-w-5xl flex-col gap-24 px-6 pb-24">
+      <ConceptSection />
+      <HowToPlaySection />
+      <FeaturesSection />
+      <ProgramSection />
+      <HowItWorksSection />
+      <RoadmapSection />
+      <FaqSection />
+      <FooterCta />
+    </div>
   </main>
 
   <SiteFooter />
