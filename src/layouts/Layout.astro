@@ -46,7 +46,7 @@ const jsonLd = {
   genre: ["Strategy", "Simulation"],
   gamePlatform: ["Web browser"],
   operatingSystem: "Web browser",
-  playMode: ["SinglePlayer", "MultiPlayer"],
+  playMode: ["SinglePlayer"],
   description,
   ...(canonical ? { url: canonical } : {}),
   ...(ogImage ? { image: ogImage } : {}),
@@ -55,8 +55,10 @@ const jsonLd = {
     name: "keroway",
     url: "https://github.com/keroway",
   },
+  // 無料なのは Web 版に限る (本体 ADR 0012 は有料の発展版の可能性を残している)。
   offers: {
     "@type": "Offer",
+    name: "Web 版",
     price: "0",
     priceCurrency: "JPY",
   },
