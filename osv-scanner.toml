@@ -6,4 +6,9 @@
 #
 # 2026-11-13: extract-zip (GHSA-jmr9-qjv8-65gv / GHSA-7pqw-9j4j-h8q3) のエントリを削除。
 # @lhci/cli 0.16.0 / puppeteer-core 25 系で pnpm-lock.yaml から extract-zip が消え、
-# osv-scanner が「unused ignores」と報告したため (#257)。現在の無視対象はなし。
+# osv-scanner が「unused ignores」と報告したため (#257)。当時の無視対象はなし。
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-08
+reason = "#468: glob 7.2.3 に 7.x 系の修正版が無い (@lhci/cli > chrome-launcher > rimraf@3、devDependency)。rimraf@3 は glob に ignore を渡さないため該当経路に到達しない。14.x 系は override で >=14.0.6 に固定済み。再評価: chrome-launcher / rimraf@3 が依存から消えたら削除する。"
