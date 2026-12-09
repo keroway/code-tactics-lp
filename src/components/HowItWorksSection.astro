@@ -142,15 +142,17 @@ import multiUnitBattleImg from "../assets/game-multi-unit-battle.png";
   // 戦闘ログの擬似ストリーム演出 (#B-2)。IntersectionObserver 可用かつ reduced-motion でない時のみ、
   // 可視の間のみ 1 行ずつログを差し込む。非対応・ JS 無効時は全行を静的表示する。
   (function () {
+    // ルール名・行動名は実画面 (戦闘ログ / プログラムエディタ) の 3 ルールに合わせる (#473)。
+    // tick 119 は戦闘ログ画像と同じ内容にする。画像を撮り直すときはここも更新する。
     const lines = [
-      "tick 117  cpu-tank  eval attack-when-ready  -> false",
-      "tick 118  cpu-tank  eval approach-detected-enemy -> true",
-      "tick 118  cpu-tank  action approach(player-tank)",
-      "tick 119  player-tank  eval hp_below(30) -> false",
-      "tick 119  player-tank  eval enemy_in_range -> true",
-      "tick 119  player-tank  action attack(cpu-tank)",
-      "tick 120  cpu-tank  eval weapon_ready -> true",
-      "tick 120  cpu-tank  action attack(player-tank)",
+      "tick 119  cpu-tank  eval attack-when-ready -> false",
+      "tick 119  cpu-tank  eval approach-detected-enemy -> true",
+      "tick 119  cpu-tank  action move_to(nearest_enemy)",
+      "tick 119  player-tank  eval attack-when-ready -> false",
+      "tick 119  player-tank  eval approach-detected-enemy -> true",
+      "tick 119  player-tank  action move_to(nearest_enemy)",
+      "tick 119  cpu-tank  moved",
+      "tick 119  player-tank  moved",
     ];
     const container = document.getElementById("log-stream");
     if (!container) return;
