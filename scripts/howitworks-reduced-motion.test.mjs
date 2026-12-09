@@ -196,14 +196,14 @@ test("開始時に 1 行出力し、tick ごとに順にログが追記されカ
   h.enter();
   assert.equal(h.intervalMs(), 1400);
   assert.deepEqual(h.lines(), [
-    "> tick 117  cpu-tank  eval attack-when-ready  -> false",
+    "> tick 119  cpu-tank  eval attack-when-ready -> false",
   ]);
   h.tick();
   h.tick();
   assert.deepEqual(h.lines(), [
-    "> tick 117  cpu-tank  eval attack-when-ready  -> false",
-    "> tick 118  cpu-tank  eval approach-detected-enemy -> true",
-    "> tick 118  cpu-tank  action approach(player-tank)",
+    "> tick 119  cpu-tank  eval attack-when-ready -> false",
+    "> tick 119  cpu-tank  eval approach-detected-enemy -> true",
+    "> tick 119  cpu-tank  action move_to(nearest_enemy)",
   ]);
   assert.equal(h.container.children.at(-1), h.cursor);
   const last = h.container.children.at(-2);
@@ -220,16 +220,13 @@ test("ログは最大 6 行に間引かれ、古い行から消えてカーソ�
   assert.equal(h.container.children.at(-1), h.cursor);
   assert.equal(
     h.lines()[0],
-    "> tick 118  cpu-tank  action approach(player-tank)"
+    "> tick 119  cpu-tank  action move_to(nearest_enemy)"
   );
-  assert.equal(
-    h.lines().at(-1),
-    "> tick 120  cpu-tank  action attack(player-tank)"
-  );
+  assert.equal(h.lines().at(-1), "> tick 119  player-tank  moved");
   h.tick(); // 9 行目は先頭の行へ戻る
   assert.equal(
     h.lines().at(-1),
-    "> tick 117  cpu-tank  eval attack-when-ready  -> false"
+    "> tick 119  cpu-tank  eval attack-when-ready -> false"
   );
   assert.equal(h.lines().length, 6);
 });
