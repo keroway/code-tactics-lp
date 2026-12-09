@@ -44,9 +44,10 @@ src/ and documentation in docs/ and has no dependency on build/code fixes.
 - `qs` moderates (two): **deferred**. They are transitive under `@lhci/cli`
   only; compare a safe bounded update when a direct parent offers a compatible
   fix rather than forcing a broad override.
-- Fixture tests for the two gate scripts: **deferred**. The scripts already
-  run against real build output in CI; current duplication cleanup (003) is
-  the smaller, higher-confidence maintenance win.
+- Fixture tests for the gate scripts: **resolved**. `scripts/*.test.mjs`
+  (`check-repo-gate` / `check-hero-video` / `check-sitemap` /
+  `check-beacon-gate` / `verify-page`) exist and run in the CI `quality`
+  job via `pnpm run test`.
 - Public-mode axe artifact scan: **deferred**. 004 intentionally verifies
   mobile behaviour in private mode only; test the `REPO_IS_PUBLIC=true` build
   later if the visibility gate changes.

@@ -11,7 +11,8 @@ allowBuilds:
   lefthook: true
 
 # @lhci/cli (devDependency) の推移的依存に既知脆弱性 (osv-scanner 検出)。
-# @lhci/cli 自体は 0.15.1 が最新で直接の修正版は無いため、patch/minor 範囲で上書きする。
+# @lhci/cli は 0.16.x 系（^0.16.0）へ更新済みだが、推移的依存の修正版は親経由で
+# 届かないものがあるため、patch/minor 範囲で上書きする。
 overrides:
   # GHSA-rgw5-rvv9-x895 で 5.0.8 も脆弱になったため下限を引き上げた（旧: ">=1.1.17"）。
   # この override により minimatch@3 系が引く 1.x も 5.x に統一される。
