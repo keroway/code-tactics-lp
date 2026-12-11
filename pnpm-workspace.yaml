@@ -85,3 +85,8 @@ overrides:
   # GHSA-c6wh-w8c3-cv3g / GHSA-qxr8-q827-836c (glob <14.0.6)。
   #   7.x 系 (rimraf@3 経由) は API 非互換で上げられないため osv-scanner.toml で扱う。
   "glob@>=14.0.0 <15": ">=14.0.6 <15"
+  # GHSA-2xp8-p559-r942 / GHSA-4x64-245j-54h4 / GHSA-9j36-46c5-8qff (css-what <8.1.0) —
+  #   astro > svgo（直接）と svgo > css-select の 2 経路（ビルド時のみ）。親の指定は ^7 だが
+  #   7.x に修正版が無いため major を上げる (#481)。
+  #   svgo と css-select の両方が css-what 8 系を要求する版になったら削除する。
+  css-what: ">=8.1.0 <9"
