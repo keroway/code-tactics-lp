@@ -43,10 +43,9 @@ LP の見た目をユーティリティクラスで素早く組める。Astro �
 - **クッキーレス・GDPR 準拠**: Cookie / localStorage を使わない。
   GDPR・CCPA のコンプライアンス上も Cookie バナー不要。
 - **GitHub Pages で動作**: DNS 変更・Cloudflare Proxy 移行は不要。
-  Cloudflare ダッシュボードで "JavaScript Snippet" 方式を選択し、
-  `<script defer src="https://static.cloudflareinsights.com/beacon.min.js"
-data-cf-beacon='{"token": "..."}'>` を `src/layouts/Layout.astro` の
-  `<head>` 末尾に追加するだけで計測開始できる。
+  Cloudflare ダッシュボードで "JavaScript Snippet" 方式を選択する。
+  ビーコンのタグは `src/layouts/Layout.astro` に実装済みで、本番ビルドに
+  `PUBLIC_CF_BEACON_TOKEN` を渡したときだけ出力される。
 - **Lighthouse への影響が軽微**: `beacon.min.js` は圧縮後 約 4.3 KB (非圧縮 約 10 KB)、
   `defer` 属性付きで非ブロッキング読み込み。Astro + Cloudflare Web Analytics の
   組み合わせで Lighthouse 全カテゴリ 100 点を達成した事例も報告されている。
@@ -67,8 +66,13 @@ data-cf-beacon='{"token": "..."}'>` を `src/layouts/Layout.astro` の
 2. ダッシュボード左メニュー > **Web Analytics** > **Add a site** を開く。
 3. ホスト名に `keroway.github.io` を入力し、**JavaScript Snippet** 方式を選択する
    （DNS 変更・Proxy 設定は不要）。
-4. 発行された `<script>` タグを `src/layouts/Layout.astro` の `<head>` 内に追加する。
-5. 数分後にダッシュボードにページビューが表示されることを確認する。
+4. 発行された `<script>` タグの `data-cf-beacon` にあるトークンを、GitHub の
+   repository secret `PUBLIC_CF_BEACON_TOKEN` に登録する
+   (Settings > Secrets and variables > Actions)。`Layout.astro` は編集せず、
+   トークンもリポジトリにコミットしない。
+5. Actions の "Deploy to GitHub Pages" を `workflow_dispatch` で再実行する
+   (secret の登録・変更は、再デプロイするまで公開中のサイトに反映されない)。
+6. 数分後にダッシュボードにページビューが表示されることを確認する。
 
 DNS 変更・Cloudflare へのドメイン移管は一切不要。GitHub Pages の設定変更も不要。
 
