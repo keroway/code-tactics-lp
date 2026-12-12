@@ -1007,6 +1007,37 @@ test("異なる namespace の同名属性・xml 接頭辞の正規束縛は許�
   });
 });
 
+for (const [label, search, replacement] of [
+  ["開始タグ名内のコメント", "<loc>", "<lo<!-- comment -->c>"],
+  ["開始タグ名内の処理命令", "<loc>", "<lo<?probe test?>c>"],
+  ["属性値内のコメント", "/schemas", "/<!-- comment -->schemas"],
+  ["終了タグ名内のコメント", "</loc>", "</lo<!-- comment -->c>"],
+]) {
+  test(`${label}は失敗する（#486）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace(search, replacement),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /正しい XML ではありません/);
+    });
+  });
+}
+
+test("タグの直前のコメントと、> を含む属性値は許容する（#486）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      sitemapXml: VALID_SITEMAP_XML.replace(
+        "<loc>",
+        "<!-- ok --><loc>"
+      ).replace("<urlset ", '<urlset a="x>y" '),
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
 test("すべて整合していれば成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp);
