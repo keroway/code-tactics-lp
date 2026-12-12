@@ -37,6 +37,14 @@ function stripXmlComments(xml) {
   return xml.replace(MARKUP_RE, (m) => (m.startsWith("<!--") ? "" : m));
 }
 
+// コメント・処理命令・CDATA か、`<` を含まないタグ 1 個（#486）。先頭から順に
+// 取り除いて `<` が残れば、タグ名や属性値の途中にマークアップが入り込んでいる。
+// 削除してから構文検査すると、この誤りは消えて見えなくなる。
+const TOKEN_RE = new RegExp(
+  `${MARKUP_RE.source}|<(?:[^<>"']|"[^"<]*"|'[^'<]*')*>`,
+  "g"
+);
+
 // XML 1.0 の Char 生成規則に収まる符号位置か（#385, #393）。
 function isXmlChar(cp) {
   return (
@@ -253,6 +261,10 @@ function findXmlSyntaxError(xml) {
   if (textEntity) return `未定義または不正な実体参照 ${textEntity} があります`;
   if (stack.length > 0) return `閉じタグ </${stack.at(-1)}> がありません`;
   if (roots !== 1) return `ルート要素が ${roots} 個あります`;
+  // ここまではコメント・処理命令を除いた文字列の検査なので、除く前も確かめる（#486）。
+  if (xml.replace(TOKEN_RE, "").includes("<")) {
+    return "タグの途中にコメント・処理命令・CDATA があります";
+  }
   return null;
 }
 
