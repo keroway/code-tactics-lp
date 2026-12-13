@@ -199,8 +199,10 @@ function findXmlSyntaxError(xml) {
       if (attrError) return attrError;
       const scope = new Map(scopes.at(-1) ?? [["xml", XML_NS]]);
       const attrPairs = parseAttributes(attrs);
-      for (const [attrName, uri] of attrPairs) {
+      for (const [attrName, rawUri] of attrPairs) {
         if (attrName.startsWith("xmlns:")) {
+          // 文字参照・定義済み実体は復号してから比較する（#494）。
+          const uri = decodeXmlText(rawUri);
           const prefix = attrName.slice(6);
           // 予約接頭辞の束縛（Namespaces in XML 1.0 §3）。xmlns 接頭辞は宣言不可、
           // xml 接頭辞は XML_NS 以外に束縛不可、XML_NS を他の接頭辞に束縛するのも不可、
