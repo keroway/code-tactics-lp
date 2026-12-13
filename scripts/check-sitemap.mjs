@@ -364,7 +364,11 @@ function extractLocs(xml, root, parent) {
     // 各 parent（url / sitemap）は直接の子 loc をちょうど 1 個持つ（#433）。
     // 集合比較だけだと、複数 loc を 1 個の parent に詰めた入力を通してしまう。
     const parentPath = `${root}/${parent}`;
-    if (name === "loc" && path.join("/") === parentPath) locCount += 1;
+    if (name === "loc" && path.join("/") === parentPath) {
+      locCount += 1;
+      // 自己終了の空 loc は URL 配列に入らないので、ここで拒否する（#492）。
+      if (selfClosing && !error) error = `<${parent}> の <loc> が空です`;
+    }
     if (name === parent && path.join("/") === root) {
       locCount = 0;
       if (selfClosing && !error) {

@@ -1090,6 +1090,32 @@ for (const [label, body] of [
   });
 }
 
+for (const loc of ["<loc/>", "<loc />", "<loc></loc>"]) {
+  for (const [file, key, xml, root, parent] of [
+    ["sitemap-0.xml", "sitemapXml", VALID_SITEMAP_XML, "urlset", "url"],
+    [
+      "sitemap-index.xml",
+      "indexXml",
+      VALID_INDEX_XML,
+      "sitemapindex",
+      "sitemap",
+    ],
+  ]) {
+    test(`${file} に ${loc} だけを持つ余分な ${parent} があれば失敗する（#492）`, async () => {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, {
+          [key]: xml.replace(
+            `</${root}>`,
+            `<${parent}>${loc}</${parent}>\n</${root}>`
+          ),
+        });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 1);
+      });
+    });
+  }
+}
+
 test("すべて整合していれば成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp);
