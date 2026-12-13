@@ -125,6 +125,25 @@ test("sitemap-0.xml に想定外URLが混ざっていれば失敗する", async 
   });
 });
 
+for (const [label, duplicate] of [
+  ["同じ表記", `${SITE_URL}/`],
+  ["文字参照で表記が違う", `${SITE_URL}&#47;`],
+]) {
+  test(`同じ URL の url 要素が重複（${label}）すれば失敗する（#489）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace(
+          "</urlset>",
+          `<url><loc>${duplicate}</loc></url>\n</urlset>`
+        ),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /重複: .*\/code-tactics-lp\/ \(2 件\)/);
+    });
+  });
+}
+
 test("1 個の url 要素に複数の loc を詰めた sitemap は失敗する（#433）", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp, {
