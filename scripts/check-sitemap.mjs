@@ -255,10 +255,15 @@ function findXmlSyntaxError(xml) {
   if (outsideText(tail)) return "ルート要素の外に文字列があります";
   rest += tail;
   if (rest.includes("<")) return "解釈できない '<' が含まれています";
-  // CDATA 外のテキストに終端文字列 `]]>` は書けない（#393）。
-  if (rest.includes("]]>")) return "CDATA 外に ']]>' が含まれています";
-  const textEntity = findInvalidEntity(rest);
-  if (textEntity) return `未定義または不正な実体参照 ${textEntity} があります`;
+  // 文字データはタグ・コメント・処理命令・CDATA で区切られた並びごとに検査する（#488）。
+  // 連結すると、別々の並びが 1 つの実体参照や `]]>` に見えたり、分断された
+  // 不正な `&` が正しい参照に見えたりする。
+  for (const text of xml.split(TOKEN_RE)) {
+    // CDATA 外のテキストに終端文字列 `]]>` は書けない（#393）。
+    if (text.includes("]]>")) return "CDATA 外に ']]>' が含まれています";
+    const entity = findInvalidEntity(text);
+    if (entity) return `未定義または不正な実体参照 ${entity} があります`;
+  }
   if (stack.length > 0) return `閉じタグ </${stack.at(-1)}> がありません`;
   if (roots !== 1) return `ルート要素が ${roots} 個あります`;
   // ここまではコメント・処理命令を除いた文字列の検査なので、除く前も確かめる（#486）。

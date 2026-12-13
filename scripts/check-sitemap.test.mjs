@@ -1038,6 +1038,39 @@ test("タグの直前のコメントと、> を含む属性値は許容する（
   });
 });
 
+for (const [label, body] of [
+  [
+    "別々の要素に分かれた実体参照",
+    "&am</lastmod><changefreq>p;</changefreq><lastmod>",
+  ],
+  ["コメントで分断された実体参照", "&am<!-- c -->p;"],
+  ["処理命令で分断された実体参照", "&am<?probe test?>p;"],
+  ["CDATA で分断された文字参照", "&#<![CDATA[]]>41;"],
+]) {
+  test(`${label}は失敗する（#488）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, { sitemapXml: withLastmod(body) });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /正しい XML ではありません.*実体参照/);
+    });
+  });
+}
+
+for (const [label, body] of [
+  ["別々の要素", "]]</lastmod><changefreq>></changefreq><lastmod>"],
+  ["コメントの前後", "]]<!-- c -->>"],
+  ["処理命令の前後", "]]<?probe test?>>"],
+]) {
+  test(`${label}に分かれた ]] と > は許容する（#488）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, { sitemapXml: withLastmod(body) });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 0, result.stderr);
+    });
+  });
+}
+
 test("すべて整合していれば成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp);
