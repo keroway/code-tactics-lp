@@ -459,6 +459,20 @@ if (sitemapError) {
   );
   process.exit(1);
 }
+// 集合比較は重複を潰すので、復号済みの loc で先に件数を数える（#489）。
+const locCounts = new Map();
+for (const url of sitemapLocs) {
+  locCounts.set(url, (locCounts.get(url) ?? 0) + 1);
+}
+const duplicates = [...locCounts].filter(([, count]) => count > 1);
+if (duplicates.length > 0) {
+  console.error("sitemap-0.xml に同じ URL が複数回収録されています。");
+  for (const [url, count] of duplicates) {
+    console.error(`  重複: ${url} (${count} 件)`);
+  }
+  process.exit(1);
+}
+
 const sitemapUrls = new Set(sitemapLocs);
 const missing = [...EXPECTED_URLS].filter((url) => !sitemapUrls.has(url));
 const unexpected = [...sitemapUrls].filter((url) => !EXPECTED_URLS.has(url));
