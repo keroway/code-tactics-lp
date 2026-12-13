@@ -99,6 +99,14 @@ function findAttributeError(tag, attrs) {
   return null;
 }
 
+// 構文検査済みの属性領域を [名前, 値] の組に分解する。先頭から引用符の対応を
+// 保って値ごと消費するので、値の中の `xmlns='…'` 表記は属性に数えない（#493）。
+function parseAttributes(attrs) {
+  return [
+    ...attrs.matchAll(/\s+([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g),
+  ].map(([, name, v1, v2]) => [name, v1 ?? v2]);
+}
+
 // XML 宣言の本体（`<?` と `?>` の間）。version 必須、encoding・standalone は
 // この順の任意指定で、standalone は yes / no のみ（XML 1.0 §2.8）。
 const XML_DECL_RE =
@@ -190,15 +198,10 @@ function findXmlSyntaxError(xml) {
       const attrError = findAttributeError(name, attrs);
       if (attrError) return attrError;
       const scope = new Map(scopes.at(-1) ?? [["xml", XML_NS]]);
-      const attrPairs = [
-        ...attrs.matchAll(
-          /\s+([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
-        ),
-      ];
-      for (const [, attrName, v1, v2] of attrPairs) {
+      const attrPairs = parseAttributes(attrs);
+      for (const [attrName, uri] of attrPairs) {
         if (attrName.startsWith("xmlns:")) {
           const prefix = attrName.slice(6);
-          const uri = v1 ?? v2;
           // 予約接頭辞の束縛（Namespaces in XML 1.0 §3）。xmlns 接頭辞は宣言不可、
           // xml 接頭辞は XML_NS 以外に束縛不可、XML_NS を他の接頭辞に束縛するのも不可、
           // XMLNS_NS は束縛不可（#408）。
@@ -220,7 +223,7 @@ function findXmlSyntaxError(xml) {
       // 展開名（namespace URI + ローカル名）が同じ属性の重複（#408）。
       // 接頭辞なしの属性は namespace を持たない。
       const expanded = new Set();
-      for (const [, attrName] of attrPairs) {
+      for (const [attrName] of attrPairs) {
         if (attrName === "xmlns" || attrName.startsWith("xmlns:")) continue;
         const idx = attrName.indexOf(":");
         const uri = idx === -1 ? "" : (scope.get(attrName.slice(0, idx)) ?? "");
@@ -231,7 +234,7 @@ function findXmlSyntaxError(xml) {
         expanded.add(key);
       }
       // 接頭辞付きの要素名・属性名は、その接頭辞が束縛済みでなければならない（#403）。
-      const unbound = [name, ...attrPairs.map((a) => a[1])].find((n) => {
+      const unbound = [name, ...attrPairs.map((a) => a[0])].find((n) => {
         const parts = n.split(":");
         if (n.startsWith("xmlns:") || n === "xmlns") return false;
         if (parts.length === 1) return false;
@@ -339,19 +342,18 @@ function extractLocs(xml, root, parent) {
       nsStack.pop();
       continue;
     }
+    // 宣言は属性名が xmlns のものだけ。他の属性の値は見ない（#493）。
+    const declared = parseAttributes(attrs).find(([n]) => n === "xmlns")?.[1];
     if (path.length === 0) {
       if (name !== root) {
         error = `ルート要素が <${root}> ではなく <${name}> です`;
-      } else if (
-        !new RegExp(`\\sxmlns\\s*=\\s*(["'])${SITEMAP_NS}\\1`).test(attrs)
-      ) {
+      } else if (declared !== SITEMAP_NS) {
         error = `<${root}> に標準 namespace ${SITEMAP_NS} の宣言がありません`;
       }
     }
     // 子要素での xmlns 再宣言・解除（#372）。有効な default namespace を継承
     // しながら追跡し、root/parent/loc が標準 namespace を外れたら拒否する。
-    const declared = attrs.match(/\sxmlns\s*=\s*(?:"([^"]*)"|'([^']*)')/);
-    const ns = declared ? (declared[1] ?? declared[2]) : nsStack.at(-1);
+    const ns = declared ?? nsStack.at(-1);
     const chain = `${root}/${parent}/loc`;
     const here = [...path, name].join("/");
     if (

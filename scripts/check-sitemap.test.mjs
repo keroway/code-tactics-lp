@@ -399,6 +399,47 @@ test("loc 要素で namespace を変更していれば失敗する", async () =>
   });
 });
 
+const DECOY = " xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'";
+
+for (const [label, sitemapXml] of [
+  [
+    "子要素",
+    VALID_SITEMAP_XML.replace(
+      "<url>",
+      `<url note="${DECOY}" xmlns="urn:wrong">`
+    ),
+  ],
+  [
+    "ルート要素",
+    VALID_SITEMAP_XML.replace("<urlset ", `<urlset note="${DECOY}" `).replace(
+      'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      'xmlns="urn:wrong">'
+    ),
+  ],
+]) {
+  test(`${label}の別属性の値にある xmlns 表記は宣言とみなさない（#493）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, { sitemapXml });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /namespace/);
+    });
+  });
+}
+
+test("別属性の値に誤った xmlns 表記があっても正しい宣言は受理する（#493）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      sitemapXml: VALID_SITEMAP_XML.replace(
+        "<urlset ",
+        `<urlset note=" xmlns='urn:wrong'" `
+      ).replace("<url>", `<url note=" xmlns='urn:wrong'">`),
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
 test("子要素で標準 namespace を再宣言しても成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp, {
