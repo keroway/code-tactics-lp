@@ -1067,6 +1067,54 @@ test("異なる namespace の同名属性・xml 接頭辞の正規束縛は許�
   });
 });
 
+for (const [label, extra, pattern] of [
+  [
+    "十進文字参照で書いた同一 URI の展開名重複",
+    'xmlns:a="urn:same" xmlns:b="urn:sam&#101;" a:id="1" b:id="2"',
+    /展開名が同じ属性/,
+  ],
+  [
+    "十六進文字参照で書いた同一 URI の展開名重複",
+    'xmlns:a="urn:sam&#x65;" xmlns:b="urn:same" a:id="1" b:id="2"',
+    /展開名が同じ属性/,
+  ],
+  [
+    "文字参照で書いた xml namespace の他接頭辞への束縛",
+    'xmlns:a="http://www.w3.org/XML/1998/namespac&#101;"',
+    /接頭辞 xml 以外/,
+  ],
+]) {
+  test(`${label}は失敗する（#494）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace("<urlset ", `<urlset ${extra} `),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /正しい XML ではありません/);
+      assert.match(result.stderr, pattern);
+    });
+  });
+}
+
+for (const [label, uri] of [
+  ["復号しても異なる URI", "urn:sam&#102;"],
+  ["二重には復号しない URI", "urn:sam&amp;#101;"],
+]) {
+  test(`${label}の同名属性は許容する（#494）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace(
+          "<urlset ",
+          `<urlset xmlns:a="urn:same" xmlns:b="${uri}" a:id="1" b:id="2" `
+        ),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 0, result.stderr);
+    });
+  });
+}
+
 for (const [label, search, replacement] of [
   ["開始タグ名内のコメント", "<loc>", "<lo<!-- comment -->c>"],
   ["開始タグ名内の処理命令", "<loc>", "<lo<?probe test?>c>"],
