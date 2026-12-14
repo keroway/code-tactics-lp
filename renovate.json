@@ -24,6 +24,13 @@
       "matchPackageNames": ["typescript"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "pnpm-workspace.yaml の overrides は上限で次の major の混入を防いでいるため、上限を広げる major 更新を抑止する (#500)",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["pnpm-workspace.overrides"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }
