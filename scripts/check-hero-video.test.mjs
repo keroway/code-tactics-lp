@@ -526,12 +526,14 @@ for (const [label, html, ok] of [
     `<div hidden><p>x</p></div><div>${V}</div>`,
     true,
   ],
-  ["通常動画と非表示動画の併存", `${HIDDEN_V}${V}`, true],
+  // 再生処理は最初の一致だけを監視する(#502)。
+  ["非表示動画の後ろに通常動画", `${HIDDEN_V}${V}`, false],
   [
     "hidden 動画の後ろに通常動画 (div hidden 併存)",
     `<div hidden>${V}</div>${V}`,
-    true,
+    false,
   ],
+  ["通常動画の後ろに非表示動画", `${V}${HIDDEN_V}`, true],
   [
     "video の属性値に閉じタグ表記があっても hidden 祖先を保つ",
     `<div hidden><video title="</div>" data-x>x</video>${V}</div>`,

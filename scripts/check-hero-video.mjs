@@ -174,26 +174,24 @@ function findHeroVideoIssue(html) {
   if (inertFree.includes(`${MARKER}base${MARKER}`)) {
     return "base 要素があります（アセット URL の解決基準がずれます）";
   }
-  let hiddenHeroFound = false;
+  // HeroSection の再生処理は querySelector で最初の一致だけを監視するので、
+  // 検査対象も最初の 1 件に揃える(#502)。
   for (const m of inertFree.matchAll(VIDEO_ELEMENT_PATTERN)) {
     const attrs = parseAttributes(m[1]);
     if (attrs.some((a) => a.name === "data-motion-optional")) {
-      // 自身または祖先が hidden・inert の動画は表示・操作できないので採用しない(#453)。
+      // 自身または祖先が hidden・inert の動画は表示・操作できない(#453)。
       if (
         attrs.some((a) => a.name === "hidden" || a.name === "inert") ||
         hasUnusableAncestor(inertFree.slice(0, m.index))
       ) {
-        hiddenHeroFound = true;
-        continue;
+        return "Hero 動画が hidden または inert で非表示・操作不可になっています";
       }
       heroVideo = { attrs, innerHtml: m[2] };
       break;
     }
   }
   if (!heroVideo) {
-    return hiddenHeroFound
-      ? "Hero 動画が hidden または inert で非表示・操作不可になっています"
-      : "静止画フォールバックで出力されています";
+    return "静止画フォールバックで出力されています";
   }
 
   const poster = findAttrValue(heroVideo.attrs, "poster");
