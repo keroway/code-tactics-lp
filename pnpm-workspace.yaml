@@ -90,3 +90,6 @@ overrides:
   #   7.x に修正版が無いため major を上げる (#481)。
   #   svgo と css-select の両方が css-what 8 系を要求する版になったら削除する。
   css-what: ">=8.1.0 <9"
+  # GHSA-rfgr-cjwv-66j6 (semver <7.8.6) — @astrojs/check > volar-service-typescript /
+  #   typescript-auto-import-cache 経由（型チェック時のみ、#504）。7.x 系だけを上書きする。
+  "semver@>=7.0.0 <7.8.6": ">=7.8.6 <8"
