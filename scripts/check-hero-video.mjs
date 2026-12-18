@@ -280,6 +280,18 @@ if (indexHtml === undefined) {
   process.exit(1);
 }
 
+// 非空でも中身が別物なら再生・表示できないので、形式ごとの先頭識別子を確認する(#506)。
+// 検査するのは先頭だけで、ファイル全体の妥当性(途中の破損など)は見ない。
+const ASSET_SIGNATURES = {
+  "hero-poster.jpg": { offset: 0, bytes: [0xff, 0xd8, 0xff] }, // JPEG SOI
+  "hero-battle.webm": { offset: 0, bytes: [0x1a, 0x45, 0xdf, 0xa3] }, // EBML
+  "hero-battle.mp4": { offset: 4, bytes: [0x66, 0x74, 0x79, 0x70] }, // "ftyp"
+};
+
+function hasSignature(data, { offset, bytes }) {
+  return bytes.every((byte, i) => data[offset + i] === byte);
+}
+
 // HTML の参照が正しくても、配布する実ファイルが欠けていれば動画は再生できない(#280)。
 async function findMissingAsset(names) {
   for (const name of names) {
@@ -288,6 +300,9 @@ async function findMissingAsset(names) {
       if (!info.isFile())
         return `${DIST_DIR}/${name} が通常ファイルではありません`;
       if (info.size === 0) return `${DIST_DIR}/${name} が空ファイルです`;
+      const data = await readFile(join(DIST_DIR, name));
+      if (!hasSignature(data, ASSET_SIGNATURES[name]))
+        return `${DIST_DIR}/${name} の形式が不正です（先頭の識別子が一致しません）`;
     } catch {
       return `${DIST_DIR}/${name} が存在しません`;
     }
@@ -301,7 +316,7 @@ const issue =
 if (issue) {
   console.error(`Hero 動画セクションの検査に失敗しました: ${issue}`);
   console.error(
-    "public/hero-battle.webm / hero-battle.mp4 / hero-poster.jpg の欠落が疑われます。"
+    "public/hero-battle.webm / hero-battle.mp4 / hero-poster.jpg の欠落・破損が疑われます。"
   );
   process.exit(1);
 }
