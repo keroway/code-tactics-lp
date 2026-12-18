@@ -262,6 +262,12 @@ function findHeroVideoIssue(html) {
     return `video に ${missingPlayback.join(", ")} 属性がありません`;
   }
 
+  // 表示領域に入るまで動画を転送しない方針(HeroSection の再生処理と対)。
+  // preload は省略・空値だとブラウザ既定の先読みになるため none だけを許可する(#510)。
+  if (findAttrValue(heroVideo.attrs, "preload")?.toLowerCase() !== "none") {
+    return 'video の preload 属性が "none" ではありません（表示前に動画が転送される恐れがあります）';
+  }
+
   return null;
 }
 
