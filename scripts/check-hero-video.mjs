@@ -253,6 +253,15 @@ function findHeroVideoIssue(html) {
     return "video に autoplay 属性があります（reduced-motion 時も自動再生される恐れがあります）";
   }
 
+  // 設計(docs/design-direction.md)の自動再生はミュートとループが前提。ミュートが無いと
+  // ブラウザの自動再生ポリシーで play() が拒否される。属性名の存在で判定する(#507)。
+  const missingPlayback = ["muted", "loop"].filter(
+    (name) => !heroVideo.attrs.some((a) => a.name === name)
+  );
+  if (missingPlayback.length > 0) {
+    return `video に ${missingPlayback.join(", ")} 属性がありません`;
+  }
+
   return null;
 }
 

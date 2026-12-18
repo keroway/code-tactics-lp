@@ -10,7 +10,7 @@ const SCRIPT = join(
   "check-hero-video.mjs"
 );
 const FULL_VIDEO_HTML = `
-<video data-motion-optional controls poster="/code-tactics-lp/hero-poster.jpg">
+<video data-motion-optional controls muted loop poster="/code-tactics-lp/hero-poster.jpg">
   <source src="/code-tactics-lp/hero-battle.webm" type="video/webm" />
   <source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" />
 </video>
@@ -192,7 +192,7 @@ test("title 属性の値に > や data-motion-optional 表記があっても実�
     writeDistHtml(
       tmp,
       "index.html",
-      `<video title="a > b" data-motion-optional controls poster="/code-tactics-lp/hero-poster.jpg"><source title="x > y" src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
+      `<video title="a > b" data-motion-optional controls muted loop poster="/code-tactics-lp/hero-poster.jpg"><source title="x > y" src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -274,7 +274,7 @@ test("void 要素や閉じた中間要素を挟んでも直接の子の source �
     writeDistHtml(
       tmp,
       "index.html",
-      '<video data-motion-optional controls poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><track kind="captions" /><div></div><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>'
+      '<video data-motion-optional controls muted loop poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><track kind="captions" /><div></div><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>'
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -381,7 +381,7 @@ test("base パス前置とクエリ付きの参照は成功する（#269）", as
     writeDistHtml(
       tmp,
       "index.html",
-      '<video data-motion-optional controls poster="/code-tactics-lp/hero-poster.jpg?v=1"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4#t=0" type="video/mp4" /></video>'
+      '<video data-motion-optional controls muted loop poster="/code-tactics-lp/hero-poster.jpg?v=1"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4#t=0" type="video/mp4" /></video>'
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -423,7 +423,7 @@ test("type の大文字小文字と前後空白は許容して成功する（#34
     writeDistHtml(
       tmp,
       "index.html",
-      '<video data-motion-optional controls poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type=" Video/WebM " /><source src="/code-tactics-lp/hero-battle.mp4" type="VIDEO/MP4" /></video>'
+      '<video data-motion-optional controls muted loop poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type=" Video/WebM " /><source src="/code-tactics-lp/hero-battle.mp4" type="VIDEO/MP4" /></video>'
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -481,7 +481,7 @@ for (const [label, attr, ok] of [
       writeDistHtml(
         tmp,
         "index.html",
-        `<video data-motion-optional ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
+        `<video data-motion-optional muted loop ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
       );
       writeHeroAssets(tmp);
       const result = runScript(SCRIPT, { cwd: tmp });
@@ -505,12 +505,38 @@ for (const [label, attr, ok] of [
       writeDistHtml(
         tmp,
         "index.html",
-        `<video data-motion-optional controls ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
+        `<video data-motion-optional controls muted loop ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
       );
       writeHeroAssets(tmp);
       const result = runScript(SCRIPT, { cwd: tmp });
       assert.equal(result.status, ok ? 0 : 1, result.stderr);
       if (!ok) assert.match(result.stderr, /autoplay 属性があります/);
+    });
+  });
+}
+
+for (const [label, attrs, missing] of [
+  ["muted が無い", "loop", "muted"],
+  ["loop が無い", "muted", "loop"],
+  ["両方とも無い", "", "muted, loop"],
+  ["data-muted だけで muted が無い", "data-muted loop", "muted"],
+  ["data-loop だけで loop が無い", "muted data-loop", "loop"],
+  ["他属性の値の中に表記があるだけ", 'title=" muted loop"', "muted, loop"],
+]) {
+  test(`${label}場合は失敗する（#507）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(
+        tmp,
+        "index.html",
+        FULL_VIDEO_HTML.replace("muted loop", attrs)
+      );
+      writeHeroAssets(tmp);
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(
+        result.stderr,
+        new RegExp(`video に ${missing} 属性がありません`)
+      );
     });
   });
 }
