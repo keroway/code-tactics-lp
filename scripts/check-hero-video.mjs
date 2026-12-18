@@ -300,7 +300,9 @@ async function findMissingAsset(names) {
       if (!info.isFile())
         return `${DIST_DIR}/${name} が通常ファイルではありません`;
       if (info.size === 0) return `${DIST_DIR}/${name} が空ファイルです`;
-      const data = await readFile(join(DIST_DIR, name));
+      // 読み取り失敗を下の「存在しません」と取り違えないように分けて扱う。
+      const data = await readFile(join(DIST_DIR, name)).catch(() => null);
+      if (data === null) return `${DIST_DIR}/${name} を読み込めません`;
       if (!hasSignature(data, ASSET_SIGNATURES[name]))
         return `${DIST_DIR}/${name} の形式が不正です（先頭の識別子が一致しません）`;
     } catch {
