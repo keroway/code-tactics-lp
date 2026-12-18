@@ -24,8 +24,15 @@ function writeDistHtml(tmp, name, content) {
 
 const HERO_ASSETS = ["hero-poster.jpg", "hero-battle.webm", "hero-battle.mp4"];
 
-function writeHeroAssets(tmp, names = HERO_ASSETS, content = "x") {
-  for (const name of names) writeDistHtml(tmp, name, content);
+// 各形式の先頭識別子だけを持つ最小データ(#506)。
+const ASSET_HEADERS = {
+  "hero-poster.jpg": Buffer.from([0xff, 0xd8, 0xff]),
+  "hero-battle.webm": Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+  "hero-battle.mp4": Buffer.from("\0\0\0\x18ftyp", "latin1"),
+};
+
+function writeHeroAssets(tmp, names = HERO_ASSETS) {
+  for (const name of names) writeDistHtml(tmp, name, ASSET_HEADERS[name]);
 }
 
 test("dist/ に HTML が無ければ失敗する", async () => {
@@ -597,6 +604,29 @@ for (const name of HERO_ASSETS) {
       assert.match(result.stderr, new RegExp(`dist/${name} が空ファイルです`));
     });
   });
+
+  for (const [label, content] of [
+    ["1文字のテキスト", "x"],
+    ["途中で切れた識別子", ASSET_HEADERS[name].subarray(0, -1)],
+    [
+      "別形式の識別子",
+      ASSET_HEADERS[HERO_ASSETS.find((other) => other !== name)],
+    ],
+  ]) {
+    test(`dist/${name} が${label}なら失敗する（#506）`, async () => {
+      await withTmpDir("check-hero-video-", async (tmp) => {
+        writeDistHtml(tmp, "index.html", FULL_VIDEO_HTML);
+        writeHeroAssets(tmp);
+        writeDistHtml(tmp, name, content);
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 1);
+        assert.match(
+          result.stderr,
+          new RegExp(`dist/${name} の形式が不正です`)
+        );
+      });
+    });
+  }
 }
 
 for (const [label, wrap] of [
