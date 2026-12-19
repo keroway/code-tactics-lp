@@ -273,14 +273,15 @@ function findHeroVideoIssue(html) {
 
   // 寸法が無いと読み込み前の表示領域が確保されずレイアウトがずれる(#95, #516)。
   const invalidSize = ["width", "height"].filter(
-    (name) => !/^[1-9]\d*$/.test(findAttrValue(heroVideo.attrs, name) ?? "")
+    (name) => !/^0*[1-9]\d*$/.test(findAttrValue(heroVideo.attrs, name) ?? "")
   );
   if (invalidSize.length > 0) {
     return `video の ${invalidSize.join(", ")} 属性が正の整数ではありません`;
   }
+  // Number だと巨大な値が Infinity になり比率比較をすり抜けるので BigInt で持つ。
   declaredSize = {
-    width: Number(findAttrValue(heroVideo.attrs, "width")),
-    height: Number(findAttrValue(heroVideo.attrs, "height")),
+    width: BigInt(findAttrValue(heroVideo.attrs, "width")),
+    height: BigInt(findAttrValue(heroVideo.attrs, "height")),
   };
 
   // 無いと iOS Safari が再生時に全画面へ切り替える(#516)。
@@ -357,16 +358,20 @@ function readJpegSize(data) {
       continue;
     }
     // SOF0〜SOF15。C4(DHT)・C8(予約)・CC(DAC)は寸法を持たない。
+    const length = data.readUInt16BE(offset + 2);
     if (
       marker >= 0xc0 &&
       marker <= 0xcf &&
       ![0xc4, 0xc8, 0xcc].includes(marker)
-    )
+    ) {
+      // 寸法を含まない長さや、ファイル末尾で切れたセグメントは信用しない。
+      if (length < 8 || offset + 2 + length > data.length) return null;
       return {
         height: data.readUInt16BE(offset + 5),
         width: data.readUInt16BE(offset + 7),
       };
-    offset += 2 + data.readUInt16BE(offset + 2);
+    }
+    offset += 2 + length;
   }
   return null;
 }
@@ -377,7 +382,10 @@ async function findAspectIssue() {
   );
   if (!poster?.width || !poster.height)
     return `${DIST_DIR}/hero-poster.jpg の画素寸法を読み取れません`;
-  if (declaredSize.width * poster.height !== declaredSize.height * poster.width)
+  if (
+    declaredSize.width * BigInt(poster.height) !==
+    declaredSize.height * BigInt(poster.width)
+  )
     return `video の width / height (${declaredSize.width}x${declaredSize.height}) の縦横比がポスター (${poster.width}x${poster.height}) と一致しません`;
   return null;
 }

@@ -623,6 +623,54 @@ test("寸法が違っても縦横比がポスターと同じなら成功する�
   });
 });
 
+test("先頭がゼロの寸法は正の整数として成功する（#516）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(SIZE, 'width="01280" height="00800"')
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+test("Number で Infinity になる寸法でも縦横比の不一致を検出する（#516）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    const huge = `1${"0".repeat(309)}`;
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(SIZE, `width="${huge}" height="${huge}"`)
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /縦横比がポスター/);
+  });
+});
+
+for (const [label, poster] of [
+  ["SOF の長さが寸法より短い", [0x00, 0x07, 0x08, 0x03, 0x20, 0x05, 0x00]],
+  ["SOF が途中で切れている", [0x00, 0x0b, 0x08, 0x03, 0x20, 0x05, 0x00]],
+]) {
+  test(`poster の ${label}場合は失敗する（#516）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(tmp, "index.html", FULL_VIDEO_HTML);
+      writeHeroAssets(tmp);
+      writeDistHtml(
+        tmp,
+        "hero-poster.jpg",
+        Buffer.from([0xff, 0xd8, 0xff, 0xc0, ...poster])
+      );
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1, result.stdout);
+      assert.match(result.stderr, /画素寸法を読み取れません/);
+    });
+  });
+}
+
 test("poster の画素寸法が読めなければ失敗する（#516）", async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(tmp, "index.html", FULL_VIDEO_HTML);
