@@ -10,7 +10,7 @@ const SCRIPT = join(
   "check-hero-video.mjs"
 );
 const FULL_VIDEO_HTML = `
-<video data-motion-optional controls muted loop preload="none" poster="/code-tactics-lp/hero-poster.jpg">
+<video data-motion-optional controls muted loop preload="none" width="1280" height="800" playsinline poster="/code-tactics-lp/hero-poster.jpg">
   <source src="/code-tactics-lp/hero-battle.webm" type="video/webm" />
   <source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" />
 </video>
@@ -24,9 +24,13 @@ function writeDistHtml(tmp, name, content) {
 
 const HERO_ASSETS = ["hero-poster.jpg", "hero-battle.webm", "hero-battle.mp4"];
 
-// 各形式の先頭識別子だけを持つ最小データ(#506)。
+// 各形式の先頭識別子を持つ最小データ(#506)。poster は縦横比の照合用に
+// SOF0 セグメント(高さ 800・幅 1280)まで持つ(#516)。
 const ASSET_HEADERS = {
-  "hero-poster.jpg": Buffer.from([0xff, 0xd8, 0xff]),
+  "hero-poster.jpg": Buffer.from([
+    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x03, 0x20, 0x05, 0x00, 0x01,
+    0x01, 0x11, 0x00,
+  ]),
   "hero-battle.webm": Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
   "hero-battle.mp4": Buffer.from("\0\0\0\x18ftyp", "latin1"),
 };
@@ -192,7 +196,7 @@ test("title 属性の値に > や data-motion-optional 表記があっても実�
     writeDistHtml(
       tmp,
       "index.html",
-      `<video title="a > b" data-motion-optional controls muted loop preload="none" poster="/code-tactics-lp/hero-poster.jpg"><source title="x > y" src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
+      `<video title="a > b" data-motion-optional controls muted loop preload="none" width="1280" height="800" playsinline poster="/code-tactics-lp/hero-poster.jpg"><source title="x > y" src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -274,7 +278,7 @@ test("void 要素や閉じた中間要素を挟んでも直接の子の source �
     writeDistHtml(
       tmp,
       "index.html",
-      '<video data-motion-optional controls muted loop preload="none" poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><track kind="captions" /><div></div><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>'
+      '<video data-motion-optional controls muted loop preload="none" width="1280" height="800" playsinline poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><track kind="captions" /><div></div><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>'
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -381,7 +385,7 @@ test("base パス前置とクエリ付きの参照は成功する（#269）", as
     writeDistHtml(
       tmp,
       "index.html",
-      '<video data-motion-optional controls muted loop preload="none" poster="/code-tactics-lp/hero-poster.jpg?v=1"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4#t=0" type="video/mp4" /></video>'
+      '<video data-motion-optional controls muted loop preload="none" width="1280" height="800" playsinline poster="/code-tactics-lp/hero-poster.jpg?v=1"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4#t=0" type="video/mp4" /></video>'
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -423,7 +427,7 @@ test("type の大文字小文字と前後空白は許容して成功する（#34
     writeDistHtml(
       tmp,
       "index.html",
-      '<video data-motion-optional controls muted loop preload="none" poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type=" Video/WebM " /><source src="/code-tactics-lp/hero-battle.mp4" type="VIDEO/MP4" /></video>'
+      '<video data-motion-optional controls muted loop preload="none" width="1280" height="800" playsinline poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type=" Video/WebM " /><source src="/code-tactics-lp/hero-battle.mp4" type="VIDEO/MP4" /></video>'
     );
     writeHeroAssets(tmp);
     const result = runScript(SCRIPT, { cwd: tmp });
@@ -481,7 +485,7 @@ for (const [label, attr, ok] of [
       writeDistHtml(
         tmp,
         "index.html",
-        `<video data-motion-optional muted loop preload="none" ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
+        `<video data-motion-optional muted loop preload="none" width="1280" height="800" playsinline ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
       );
       writeHeroAssets(tmp);
       const result = runScript(SCRIPT, { cwd: tmp });
@@ -505,7 +509,7 @@ for (const [label, attr, ok] of [
       writeDistHtml(
         tmp,
         "index.html",
-        `<video data-motion-optional controls muted loop preload="none" ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
+        `<video data-motion-optional controls muted loop preload="none" width="1280" height="800" playsinline ${attr} poster="/code-tactics-lp/hero-poster.jpg"><source src="/code-tactics-lp/hero-battle.webm" type="video/webm" /><source src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" /></video>`
       );
       writeHeroAssets(tmp);
       const result = runScript(SCRIPT, { cwd: tmp });
@@ -565,6 +569,118 @@ for (const [label, attr, ok] of [
     });
   });
 }
+
+const SIZE = 'width="1280" height="800"';
+for (const [label, target, replacement, error] of [
+  ["width が無い", SIZE, 'height="800"', /width 属性が正の整数/],
+  ["height が無い", SIZE, 'width="1280"', /height 属性が正の整数/],
+  ["寸法がゼロ", SIZE, 'width="0" height="0"', /width, height 属性が正の整数/],
+  [
+    "data-width / data-height だけ",
+    SIZE,
+    'data-width="1280" data-height="800"',
+    /width, height 属性が正の整数/,
+  ],
+  [
+    "縦横比がポスターと違う",
+    SIZE,
+    'width="1280" height="720"',
+    /縦横比がポスター/,
+  ],
+  ["playsinline が無い", "playsinline ", "", /playsinline 属性がありません/],
+  [
+    "data-playsinline だけ",
+    "playsinline ",
+    "data-playsinline ",
+    /playsinline 属性がありません/,
+  ],
+]) {
+  test(`${label}場合は失敗する（#516）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(
+        tmp,
+        "index.html",
+        FULL_VIDEO_HTML.replace(target, replacement)
+      );
+      writeHeroAssets(tmp);
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1, result.stdout);
+      assert.match(result.stderr, error);
+    });
+  });
+}
+
+test("寸法が違っても縦横比がポスターと同じなら成功する（#516）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(SIZE, 'width="640" height="400"')
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+test("先頭がゼロの寸法は正の整数として成功する（#516）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(SIZE, 'width="01280" height="00800"')
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+test("Number で Infinity になる寸法でも縦横比の不一致を検出する（#516）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    const huge = `1${"0".repeat(309)}`;
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(SIZE, `width="${huge}" height="${huge}"`)
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /縦横比がポスター/);
+  });
+});
+
+for (const [label, poster] of [
+  ["SOF の長さが寸法より短い", [0x00, 0x07, 0x08, 0x03, 0x20, 0x05, 0x00]],
+  ["SOF が途中で切れている", [0x00, 0x0b, 0x08, 0x03, 0x20, 0x05, 0x00]],
+]) {
+  test(`poster の ${label}場合は失敗する（#516）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(tmp, "index.html", FULL_VIDEO_HTML);
+      writeHeroAssets(tmp);
+      writeDistHtml(
+        tmp,
+        "hero-poster.jpg",
+        Buffer.from([0xff, 0xd8, 0xff, 0xc0, ...poster])
+      );
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1, result.stdout);
+      assert.match(result.stderr, /画素寸法を読み取れません/);
+    });
+  });
+}
+
+test("poster の画素寸法が読めなければ失敗する（#516）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    writeDistHtml(tmp, "index.html", FULL_VIDEO_HTML);
+    writeHeroAssets(tmp);
+    writeDistHtml(tmp, "hero-poster.jpg", Buffer.from([0xff, 0xd8, 0xff]));
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /画素寸法を読み取れません/);
+  });
+});
 
 const V = FULL_VIDEO_HTML.trim();
 const HIDDEN_V = V.replace("<video ", "<video hidden ");
@@ -658,7 +774,11 @@ for (const name of HERO_ASSETS) {
 
   for (const [label, content] of [
     ["1文字のテキスト", "x"],
-    ["途中で切れた識別子", ASSET_HEADERS[name].subarray(0, -1)],
+    [
+      "途中で切れた識別子",
+      // poster の識別子は 3 バイト。mp4 は末尾が "ftyp" なので 1 バイト削れば欠ける。
+      ASSET_HEADERS[name].subarray(0, name === "hero-poster.jpg" ? 2 : -1),
+    ],
     [
       "別形式の識別子",
       ASSET_HEADERS[HERO_ASSETS.find((other) => other !== name)],

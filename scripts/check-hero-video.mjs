@@ -152,6 +152,9 @@ function hasUnusableAncestor(htmlBefore) {
   return stack.some((e) => e.unusable);
 }
 
+// video に指定された表示寸法。ポスター実体との縦横比の照合に使う(#516)。
+let declaredSize;
+
 function findHeroVideoIssue(html) {
   let heroVideo;
   // video・source 以外の開始タグは属性ごと除去し、別要素の属性値に埋まった
@@ -268,6 +271,24 @@ function findHeroVideoIssue(html) {
     return 'video の preload 属性が "none" ではありません（表示前に動画が転送される恐れがあります）';
   }
 
+  // 寸法が無いと読み込み前の表示領域が確保されずレイアウトがずれる(#95, #516)。
+  const invalidSize = ["width", "height"].filter(
+    (name) => !/^0*[1-9]\d*$/.test(findAttrValue(heroVideo.attrs, name) ?? "")
+  );
+  if (invalidSize.length > 0) {
+    return `video の ${invalidSize.join(", ")} 属性が正の整数ではありません`;
+  }
+  // Number だと巨大な値が Infinity になり比率比較をすり抜けるので BigInt で持つ。
+  declaredSize = {
+    width: BigInt(findAttrValue(heroVideo.attrs, "width")),
+    height: BigInt(findAttrValue(heroVideo.attrs, "height")),
+  };
+
+  // 無いと iOS Safari が再生時に全画面へ切り替える(#516)。
+  if (!heroVideo.attrs.some((a) => a.name === "playsinline")) {
+    return "video に playsinline 属性がありません";
+  }
+
   return null;
 }
 
@@ -327,8 +348,52 @@ async function findMissingAsset(names) {
   return null;
 }
 
+// JPEG の SOF セグメントから画素寸法を読む。見つからなければ null。
+function readJpegSize(data) {
+  let offset = 2;
+  while (offset + 9 <= data.length && data[offset] === 0xff) {
+    const marker = data[offset + 1];
+    if (marker === 0xff) {
+      offset++; // 埋め草の 0xff
+      continue;
+    }
+    // SOF0〜SOF15。C4(DHT)・C8(予約)・CC(DAC)は寸法を持たない。
+    const length = data.readUInt16BE(offset + 2);
+    if (
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      ![0xc4, 0xc8, 0xcc].includes(marker)
+    ) {
+      // 寸法を含まない長さや、ファイル末尾で切れたセグメントは信用しない。
+      if (length < 8 || offset + 2 + length > data.length) return null;
+      return {
+        height: data.readUInt16BE(offset + 5),
+        width: data.readUInt16BE(offset + 7),
+      };
+    }
+    offset += 2 + length;
+  }
+  return null;
+}
+
+async function findAspectIssue() {
+  const poster = readJpegSize(
+    await readFile(join(DIST_DIR, "hero-poster.jpg"))
+  );
+  if (!poster?.width || !poster.height)
+    return `${DIST_DIR}/hero-poster.jpg の画素寸法を読み取れません`;
+  if (
+    declaredSize.width * BigInt(poster.height) !==
+    declaredSize.height * BigInt(poster.width)
+  )
+    return `video の width / height (${declaredSize.width}x${declaredSize.height}) の縦横比がポスター (${poster.width}x${poster.height}) と一致しません`;
+  return null;
+}
+
 const issue =
-  findHeroVideoIssue(indexHtml) ?? (await findMissingAsset(HERO_ASSETS));
+  findHeroVideoIssue(indexHtml) ??
+  (await findMissingAsset(HERO_ASSETS)) ??
+  (await findAspectIssue());
 
 if (issue) {
   console.error(`Hero 動画セクションの検査に失敗しました: ${issue}`);
