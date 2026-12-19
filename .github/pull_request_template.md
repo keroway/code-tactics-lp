@@ -20,7 +20,7 @@ Closes #
 
 ```sh
 pnpm install
-pnpm run astro check
+pnpm run check
 pnpm run build
 ```
 
@@ -31,6 +31,5 @@ pnpm run build
 ## チェックリスト
 
 - [ ] `pnpm run build` が通る
-- [ ] `pnpm run astro check` でエラーがない
-- [ ] Lint / 整形を通している（導入済みの場合）
+- [ ] `pnpm run check`（lint・整形・astro check・テストの全通し）が通る
 - [ ] GitHub Pages のサブパス配信でリンク・アセットが壊れていない
