@@ -174,6 +174,49 @@ test("画面外移動後に届いた手動停止の pause 通知も手動停止�
   assert.equal(h.state.plays, 1);
 });
 
+test("手動停止の pause 通知より先に画面へ戻っても再開しない", () => {
+  const h = setupHarness();
+  h.enter();
+  h.fire("play");
+  h.video.pause(); // 利用者が controls で停止 (通知はまだ届いていない)
+  h.leave();
+  h.enter();
+  h.fire("pause"); // 手動停止の遅延通知
+  assert.equal(h.state.plays, 1);
+  assert.equal(h.video.paused, true);
+});
+
+test("一度も再生していない状態で画面外通知が届いても、入場時は再生する", () => {
+  const h = setupHarness();
+  h.leave();
+  h.enter();
+  assert.equal(h.state.plays, 1);
+});
+
+test("自動停止後に play 通知が遅れて届き、画面外通知が続いても再入場で再生する", () => {
+  const h = setupHarness();
+  h.enter();
+  h.leave();
+  h.fire("play"); // 最初の再生の遅延通知
+  h.fire("pause"); // 自動停止の遅延通知
+  h.leave();
+  h.enter();
+  assert.equal(h.state.plays, 2);
+});
+
+test("自動再生が拒否された後に画面外へ出ても、再入場で再生を試みる", () => {
+  const h = setupHarness();
+  let attempts = 0;
+  h.video.play = () => {
+    attempts++; // paused のまま拒否される
+    return Promise.reject(new Error("NotAllowedError"));
+  };
+  h.enter();
+  h.leave();
+  h.enter();
+  assert.equal(attempts, 2);
+});
+
 test("手動停止後に利用者が再生し直すと、再入場で再び自動再生する", () => {
   const h = setupHarness();
   h.enter();
