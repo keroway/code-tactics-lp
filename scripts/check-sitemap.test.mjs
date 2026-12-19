@@ -1205,6 +1205,61 @@ for (const loc of ["<loc/>", "<loc />", "<loc></loc>"]) {
   }
 }
 
+for (const [label, ref] of [
+  ["十進", "&#48;"],
+  ["十六進", "&#x30;"],
+]) {
+  for (const [file, key, xml] of [
+    ["sitemap-0.xml", "sitemapXml", VALID_SITEMAP_XML],
+    ["sitemap-index.xml", "indexXml", VALID_INDEX_XML],
+  ]) {
+    test(`${file} の既定 namespace を${label}文字参照で書いても成功する（#513）`, async () => {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, {
+          [key]: xml.replace("/0.9", `/${ref}.9`),
+        });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 0, result.stderr);
+      });
+    });
+  }
+}
+
+test("子要素で標準 namespace を文字参照で再宣言しても成功する（#513）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      sitemapXml: VALID_SITEMAP_XML.replace(
+        "<url>",
+        '<url xmlns="http://www.sitemaps.org/schemas/sitemap/&#48;.9">'
+      ),
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+for (const [label, uri] of [
+  ["復号すると異なる URI", "http://www.sitemaps.org/schemas/sitemap/&#49;.9"],
+  [
+    "二重には復号しない URI",
+    "http://www.sitemaps.org/schemas/sitemap/&amp;#48;.9",
+  ],
+]) {
+  test(`既定 namespace が${label}なら失敗する（#513）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace(
+          "http://www.sitemaps.org/schemas/sitemap/0.9",
+          uri
+        ),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /標準 namespace .* の宣言がありません/);
+    });
+  });
+}
+
 test("すべて整合していれば成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp);
