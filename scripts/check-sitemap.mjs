@@ -345,7 +345,12 @@ function extractLocs(xml, root, parent) {
       continue;
     }
     // 宣言は属性名が xmlns のものだけ。他の属性の値は見ない（#493）。
-    const declared = parseAttributes(attrs).find(([n]) => n === "xmlns")?.[1];
+    const rawDeclared = parseAttributes(attrs).find(
+      ([n]) => n === "xmlns"
+    )?.[1];
+    // 接頭辞付き宣言（#494）と同じく、1 回だけ復号してから比較・継承する（#513）。
+    const declared =
+      rawDeclared === undefined ? undefined : decodeXmlText(rawDeclared);
     if (path.length === 0) {
       if (name !== root) {
         error = `ルート要素が <${root}> ではなく <${name}> です`;
