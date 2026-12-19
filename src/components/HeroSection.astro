@@ -129,15 +129,21 @@ const withBase = (p: string) => `${base}/${p}`.replace(/\/+/g, "/");
     // 手動停止後は viewport 再入場だけでは再開せず、利用者が再生した時点で解除する。
     let userPaused = false;
     let pendingAutoPauses = 0;
+    // 再生が始まり、その後の停止をまだ処理していない状態。画面外へ出た時点でこれが真なのに
+    // 停止していれば、pause 通知が未着の手動停止と判断する (初期停止・自動停止と区別する)。
+    let wasPlaying = false;
     video.addEventListener("pause", function () {
       if (pendingAutoPauses > 0) {
         pendingAutoPauses--;
         return;
       }
       userPaused = true;
+      wasPlaying = false;
     });
     video.addEventListener("play", function () {
       userPaused = false;
+      // 停止後に遅れて届いた play 通知は再生中とみなさない。
+      if (!video.paused) wasPlaying = true;
     });
 
     const observer = new IntersectionObserver(
@@ -149,9 +155,12 @@ const withBase = (p: string) => `${base}/${p}`.replace(/\/+/g, "/");
             video.play().catch(function () {
               // ブラウザの自動再生ポリシーで拒否されても controls から再生できる。
             });
+            if (!video.paused) wasPlaying = true;
           } else {
             // 既に停止中なら pause イベントは発火しないので数えない。
             if (!video.paused) pendingAutoPauses++;
+            else if (wasPlaying) userPaused = true;
+            wasPlaying = false;
             video.pause();
           }
         });
