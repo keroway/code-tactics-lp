@@ -229,18 +229,23 @@ function findHeroVideoIssue(html) {
   // type は必須で、拡張子と対応する MIME タイプだけを受理する。type の省略や
   // webm/mp4 の取り違えは、ブラウザが形式を選別できず再生不能になりうる(#344)。
   // 同じファイルを指す source が複数あるときは、どれかが正しければ足りる。
+  const validIndex = (name) =>
+    sources.findIndex(
+      (s) =>
+        refersToAsset(s.src, name) &&
+        s.type?.trim().toLowerCase() === HERO_SOURCE_TYPES[name]
+    );
   const wrongType = Object.entries(HERO_SOURCE_TYPES)
-    .filter(
-      ([name, mime]) =>
-        !sources.some(
-          (s) =>
-            refersToAsset(s.src, name) && s.type?.trim().toLowerCase() === mime
-        )
-    )
+    .filter(([name]) => validIndex(name) === -1)
     .map(([name, mime]) => `${name}(${mime})`);
 
   if (wrongType.length > 0) {
     return `source の type が不正または未指定です: ${wrongType.join(", ")}`;
+  }
+
+  // ブラウザは再生可能な最初の source を選ぶので、WebM 優先は並び順が担う(#526)。
+  if (validIndex("hero-battle.webm") > validIndex("hero-battle.mp4")) {
+    return "source の順序が不正です（hero-battle.webm を hero-battle.mp4 より前に置いてください）";
   }
 
   // 停止・手動再生（reduced-motion・自動再生拒否時の唯一の操作手段）は controls に依存する。

@@ -422,6 +422,23 @@ for (const [label, webm, mp4] of [
   });
 }
 
+test("MP4 の source が WebM より先にあれば失敗する（#526）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    const [webm, mp4] = FULL_VIDEO_HTML.match(/<source [^>]*>/g);
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(webm, "__WEBM__")
+        .replace(mp4, webm)
+        .replace("__WEBM__", mp4)
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /source の順序が不正です/);
+  });
+});
+
 test("type の大文字小文字と前後空白は許容して成功する（#344）", async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(
