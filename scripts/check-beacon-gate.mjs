@@ -118,11 +118,16 @@ function findBeaconIssue(html) {
   const scriptAttrs = [...live.matchAll(SCRIPT_TAG_PATTERN)].map((m) =>
     parseAttributes(m[1])
   );
-  const beaconAttrs = scriptAttrs.find((attrs) =>
+  const beaconScripts = scriptAttrs.filter((attrs) =>
     isBeaconSrc(findAttrValue(attrs, "src"))
   );
 
-  if (!beaconAttrs) return "missing script";
+  if (beaconScripts.length === 0) return "missing script";
+  // 2件目以降は二重送信や別 token への送信になるので、1ページ1件に限る(#525)。
+  if (beaconScripts.length > 1) {
+    return `ビーコンの script が ${beaconScripts.length} 件ある`;
+  }
+  const [beaconAttrs] = beaconScripts;
 
   // type 無し・空文字列は classic script として実行される。それ以外は
   // JavaScript の MIME type か module のときだけ実行対象とみなす(#297)。
