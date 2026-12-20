@@ -472,6 +472,20 @@ test("不活性領域の後ろに実ビーコンがあれば成功する(#303)",
   });
 });
 
+for (const [name, html] of [
+  ["正常タグが2件", `${BEACON_TAG}${BEACON_TAG}`],
+  ["正常タグの後ろに別 token のタグ", `${BEACON_TAG}${BEACON_TAG_WRONG_TOKEN}`],
+]) {
+  test(`同じページに${name}あれば失敗する(#525)`, async () => {
+    await withTmpDir("check-beacon-gate-", async (tmp) => {
+      writeDistHtml(tmp, "index.html", html);
+      const result = runScript(SCRIPT, { cwd: tmp, env: GATE_ENV });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /ビーコンの script が 2 件ある/);
+    });
+  });
+}
+
 test("HTML コメント内の URL だけでは成功しない(#227)", async () => {
   await withTmpDir("check-beacon-gate-", async (tmp) => {
     writeDistHtml(tmp, "index.html", BEACON_URL_IN_COMMENT);
