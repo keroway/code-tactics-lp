@@ -93,6 +93,18 @@ pnpm run check
 | `pnpm run smoke:a11y`        | axe-core による a11y スモーク (`pnpm run preview` 起動状態で実行) | `ci.yml` の a11y ジョブ                                                       |
 | `pnpm run lhci`              | Lighthouse CI (閾値は `lighthouserc.json`)                        | `lighthouse.yml`                                                              |
 
+公開モードの成果物を検査するときは、ビルドと検査の**両方のプロセス**に
+`PUBLIC_REPO_PUBLIC=true` を渡す (`ci.yml` の公開モードと同じ)。
+
+```sh
+PUBLIC_REPO_PUBLIC=true pnpm run build
+PUBLIC_REPO_PUBLIC=true pnpm run check:repo-gate
+```
+
+`.env` の `PUBLIC_REPO_PUBLIC=true` はビルド (表示) には反映されるが、`check:repo-gate` は
+`.env` を読まず、プロセスの環境変数だけを参照する。`.env` に置いただけで検査すると
+非公開モードとして扱われ、本体リポジトリへのリンクがあると失敗する。
+
 > GitHub Pages のサブパス配信に合わせ `astro.config.mjs` で `base: /code-tactics-lp` を
 > 設定済み。開発サーバーも `/code-tactics-lp/` 配下で配信される。
 
