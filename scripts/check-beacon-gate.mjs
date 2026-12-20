@@ -140,6 +140,15 @@ function findBeaconIssue(html) {
     return "script に nomodule が付いている";
   }
 
+  // 決定4は defer 付きの読み込みを定める。欠けた classic script は HTML の
+  // 解析を止める。type=module は defer なしでも遅延実行されるので対象外(#521)。
+  if (
+    scriptType.toLowerCase() !== "module" &&
+    !beaconAttrs.some((a) => a.name === "defer")
+  ) {
+    return "script に defer が付いていない";
+  }
+
   const beaconAttr = findAttrValue(beaconAttrs, "data-cf-beacon");
   if (beaconAttr === undefined) return "data-cf-beacon 属性が無い";
 

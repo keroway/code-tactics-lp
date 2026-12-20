@@ -356,6 +356,33 @@ test("type=module に nomodule が付いていても実行されるので成功�
   });
 });
 
+for (const [name, html] of [
+  ["defer だけを除いた", BEACON_TAG.replace(" defer", "")],
+  ["data-defer のみの", BEACON_TAG.replace(" defer", " data-defer")],
+]) {
+  test(`${name} classic script は失敗する(#521)`, async () => {
+    await withTmpDir("check-beacon-gate-", async (tmp) => {
+      writeDistHtml(tmp, "index.html", html);
+      const result = runScript(SCRIPT, { cwd: tmp, env: GATE_ENV });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /defer が付いていない/);
+    });
+  });
+}
+
+test("type=module は defer が無くても成功する(#521)", async () => {
+  await withTmpDir("check-beacon-gate-", async (tmp) => {
+    writeDistHtml(
+      tmp,
+      "index.html",
+      `<script type="module" ${BEACON_ATTRS}></script>`
+    );
+    const result = runScript(SCRIPT, { cwd: tmp, env: GATE_ENV });
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /OK/);
+  });
+});
+
 test("noscript 内だけにビーコンがあれば失敗する(#329)", async () => {
   await withTmpDir("check-beacon-gate-", async (tmp) => {
     writeDistHtml(tmp, "index.html", `<noscript>${BEACON_TAG}</noscript>`);
