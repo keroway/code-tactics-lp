@@ -15,6 +15,8 @@ const HOW_IT_WORKS_SECTION = join(
   "HowItWorksSection.astro"
 );
 
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+
 function loadInlineScript() {
   const source = readFileSync(HOW_IT_WORKS_SECTION, "utf8");
   const match = source.match(/<script is:inline>([\s\S]*?)<\/script>/);
@@ -81,14 +83,29 @@ function setupHarness() {
     },
   };
 
+  // 問い合わせ文字列と observe の対象を記録する (#529)。
+  const queries = [];
+  const observed = [];
+
   class FakeIntersectionObserver {
     constructor(cb) {
       ioCallback = cb;
     }
-    observe() {}
+    observe(target) {
+      observed.push(target);
+    }
     disconnect() {
       state.disconnected++;
     }
+  }
+
+  // 監視登録済みの対象にだけ交差通知を送る。
+  function notify(entry) {
+    assert.ok(
+      observed.includes(container),
+      "container が observe されていない"
+    );
+    ioCallback([entry]);
   }
 
   vm.runInNewContext(loadInlineScript(), {
@@ -111,7 +128,12 @@ function setupHarness() {
       },
     },
     window: {
-      matchMedia: () => mediaQuery,
+      matchMedia: (query) => {
+        queries.push(query);
+        return query === REDUCE_QUERY
+          ? mediaQuery
+          : { matches: false, addEventListener() {} };
+      },
       IntersectionObserver: FakeIntersectionObserver,
       setInterval(cb, ms) {
         intervalActive = true;
@@ -136,6 +158,8 @@ function setupHarness() {
   return {
     state,
     container,
+    queries,
+    observed,
     cursor: container.querySelector(),
     intervalMs: () => intervalMs,
     // 登録された周期処理を 1 回分進める。停止中は呼べない。
@@ -155,10 +179,10 @@ function setupHarness() {
       clickHandler();
     },
     enter() {
-      ioCallback([{ isIntersecting: true }]);
+      notify({ isIntersecting: true });
     },
     leave() {
-      ioCallback([{ isIntersecting: false }]);
+      notify({ isIntersecting: false });
     },
     toggleReduceMotion(matches) {
       mediaQuery.matches = matches;
@@ -167,6 +191,12 @@ function setupHarness() {
     },
   };
 }
+
+test("reduced-motion のクエリを問い合わせ、container を監視する (#529)", () => {
+  const h = setupHarness();
+  assert.deepEqual(h.queries, [REDUCE_QUERY]);
+  assert.deepEqual(h.observed, [h.container]);
+});
 
 test("通常設定で viewport に入るとストリームを開始する", () => {
   const h = setupHarness();

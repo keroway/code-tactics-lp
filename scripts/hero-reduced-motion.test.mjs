@@ -15,6 +15,8 @@ const HERO_SECTION = join(
   "HeroSection.astro"
 );
 
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+
 function loadInlineScript() {
   const source = readFileSync(HERO_SECTION, "utf8");
   const match = source.match(/<script is:inline>([\s\S]*?)<\/script>/);
@@ -53,11 +55,18 @@ function setupHarness() {
     },
   };
 
+  // 問い合わせ文字列と observe の対象を記録する (#529)。
+  // reduced-motion 以外のクエリには change リスナーを持たない別オブジェクトを返す。
+  const queries = [];
+  const observed = [];
+
   class FakeIntersectionObserver {
     constructor(cb) {
       ioCallback = cb;
     }
-    observe() {}
+    observe(target) {
+      observed.push(target);
+    }
     disconnect() {
       state.disconnected++;
     }
@@ -67,21 +76,34 @@ function setupHarness() {
     document: { querySelector: () => video },
     HTMLVideoElement: Video,
     window: {
-      matchMedia: () => mediaQuery,
+      matchMedia: (query) => {
+        queries.push(query);
+        return query === REDUCE_QUERY
+          ? mediaQuery
+          : { matches: false, addEventListener() {} };
+      },
       IntersectionObserver: FakeIntersectionObserver,
     },
     IntersectionObserver: FakeIntersectionObserver,
   });
 
+  // 監視登録済みの対象にだけ交差通知を送る。
+  function notify(entry) {
+    assert.ok(observed.includes(video), "video が observe されていない");
+    ioCallback([entry]);
+  }
+
   return {
     state,
     video,
     mediaQuery,
+    queries,
+    observed,
     enter() {
-      ioCallback([{ isIntersecting: true, intersectionRatio: 1 }]);
+      notify({ isIntersecting: true, intersectionRatio: 1 });
     },
     leave() {
-      ioCallback([{ isIntersecting: false, intersectionRatio: 0 }]);
+      notify({ isIntersecting: false, intersectionRatio: 0 });
     },
     // 実ブラウザの pause / play イベント (利用者の controls 操作または自動停止・再生の結果)
     fire(type) {
@@ -94,6 +116,12 @@ function setupHarness() {
     },
   };
 }
+
+test("reduced-motion のクエリを問い合わせ、video を監視する (#529)", () => {
+  const h = setupHarness();
+  assert.deepEqual(h.queries, [REDUCE_QUERY]);
+  assert.deepEqual(h.observed, [h.video]);
+});
 
 test("通常設定の初期表示では自動再生する", () => {
   const h = setupHarness();

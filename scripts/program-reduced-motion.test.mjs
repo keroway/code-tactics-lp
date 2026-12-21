@@ -15,6 +15,8 @@ const PROGRAM_SECTION = join(
   "ProgramSection.astro"
 );
 
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+
 function loadInlineScript() {
   const source = readFileSync(PROGRAM_SECTION, "utf8");
   const match = source.match(/<script is:inline>([\s\S]*?)<\/script>/);
@@ -57,11 +59,17 @@ function setupHarness() {
     },
   };
 
+  // 問い合わせ文字列と observe の対象を記録する (#529)。
+  const queries = [];
+  const observed = [];
+
   class FakeIntersectionObserver {
     constructor(cb) {
       ioCallback = cb;
     }
-    observe() {}
+    observe(target) {
+      observed.push(target);
+    }
     disconnect() {
       state.disconnected++;
     }
@@ -70,6 +78,12 @@ function setupHarness() {
   const section = {
     querySelectorAll: () => rows,
   };
+
+  // 監視登録済みの対象にだけ交差通知を送る。
+  function notify(entry) {
+    assert.ok(observed.includes(section), "section が observe されていない");
+    ioCallback([entry]);
+  }
 
   // 停止/再生ボタンのスタブ。hidden と表示文言、click ハンドラを保持する。
   let clickHandler;
@@ -87,7 +101,12 @@ function setupHarness() {
         id === "program-motion-toggle" ? toggle : section,
     },
     window: {
-      matchMedia: () => mediaQuery,
+      matchMedia: (query) => {
+        queries.push(query);
+        return query === REDUCE_QUERY
+          ? mediaQuery
+          : { matches: false, addEventListener() {} };
+      },
       IntersectionObserver: FakeIntersectionObserver,
       setInterval(cb, ms) {
         intervalActive = true;
@@ -107,6 +126,9 @@ function setupHarness() {
   return {
     state,
     rows,
+    section,
+    queries,
+    observed,
     intervalMs: () => intervalMs,
     // 登録された周期処理を 1 回分進める。停止中は呼べない。
     tick() {
@@ -123,10 +145,10 @@ function setupHarness() {
       clickHandler();
     },
     enter() {
-      ioCallback([{ isIntersecting: true }]);
+      notify({ isIntersecting: true });
     },
     leave() {
-      ioCallback([{ isIntersecting: false }]);
+      notify({ isIntersecting: false });
     },
     toggleReduceMotion(matches) {
       mediaQuery.matches = matches;
@@ -135,6 +157,12 @@ function setupHarness() {
     },
   };
 }
+
+test("reduced-motion のクエリを問い合わせ、section を監視する (#529)", () => {
+  const h = setupHarness();
+  assert.deepEqual(h.queries, [REDUCE_QUERY]);
+  assert.deepEqual(h.observed, [h.section]);
+});
 
 test("通常設定で viewport に入るとハイライトを開始する", () => {
   const h = setupHarness();
