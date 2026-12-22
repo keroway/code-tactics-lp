@@ -3,4 +3,4 @@
 # bun リポジトリ（obsidian-clipper）では node/pnpm の代わりに bun をピンする。
 [tools]
 node = "26"
-pnpm = "11"
+pnpm = "12"
