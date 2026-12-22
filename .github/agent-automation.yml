@@ -39,3 +39,8 @@ allow_codex_triage: true
 #     deferred（着手時期が来ていない後続マイルストーン）。
 # キーごと省略してよい（その場合は canonical 6 件のみ）。
 extra_exclusion_labels: []
+
+# osv-scan が main で落ちたとき、推移依存の脆弱性を最小の修正版へ上げる PR を
+# ci-triage の前段で自動作成する（agent-assets#478）。PR のマージは人間が行う。
+# pnpm-workspace.yaml の overrides に既にあるパッケージは自動では触らず、人間に回る。
+auto_fix_transitive_dependency: true
