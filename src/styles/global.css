@@ -140,6 +140,22 @@ pre .rule-row {
  * 戦闘ログのストリーム演出 (#B-2 HowItWorks)。装飾用の擬似ログを
  * 1 行ずつ差し込み表示する。aria-hidden の純装飾要素に適用する。
  */
+
+/*
+ * 追記で下のコンテンツが動かないよう、ログ 6 行 + カーソル 1 行ぶんの高さを
+ * 最初から確保する (+ p-3 の上下余白 1.5rem と枠線 2px) (#537)。
+ * 静的表示 (8 行) は切らずに伸ばすため height ではなく min-height にする。
+ */
+#log-stream {
+  min-height: calc(7lh + 1.5rem + 2px);
+}
+/* 追記する行は折り返さない (行の長さで高さが変わらないようにする, #537)。 */
+.log-stream-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .log-stream-line {
     opacity: 0;
