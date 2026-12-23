@@ -307,6 +307,27 @@ test("global.css が data-paused 中のカーソル点滅を止める規則を�
   );
 });
 
+test("擬似ログの高さは行数と行の長さに依存しない指定になっている (#537)", () => {
+  const css = readFileSync(
+    join(dirname(HOW_IT_WORKS_SECTION), "..", "styles", "global.css"),
+    "utf8"
+  );
+  // ログ 6 行 + カーソル = 7 行 (+ p-3 の上下余白と枠線) を最初から確保する。
+  // 静的表示 (8 行) を切らないよう height ではなく min-height にする。
+  assert.match(
+    css,
+    /#log-stream\s*\{\s*min-height:\s*calc\(7lh \+ 1\.5rem \+ 2px\);\s*\}/
+  );
+  // 追記する行は折り返さない。静的表示の行にはこのクラスが付かず、折り返したまま。
+  assert.match(
+    css,
+    /\.log-stream-line\s*\{\s*overflow:\s*hidden;\s*text-overflow:\s*ellipsis;\s*white-space:\s*nowrap;\s*\}/
+  );
+  // nowrap の行が狭い画面の grid 列を押し広げないようにする。
+  const source = readFileSync(HOW_IT_WORKS_SECTION, "utf8");
+  assert.match(source, /class="[^"]*\bgrid-cols-1\b[^"]*\blg:grid-cols-2\b/);
+});
+
 test("HTML 初期状態はカーソル点滅停止 (data-paused=true)、有効化時に false になる (#427)", () => {
   const source = readFileSync(HOW_IT_WORKS_SECTION, "utf8");
   assert.match(source, /id="log-stream"[^>]*data-paused="true"/);
