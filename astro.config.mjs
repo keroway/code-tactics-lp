@@ -14,5 +14,7 @@ export default defineConfig({
   integrations: [sitemap()],
   vite: {
     plugins: [tailwindcss()],
+    // ポート使用中に Vite が別ポートへ逃げると、検査が別のサーバーを見て成功するため失敗させる。
+    preview: { strictPort: true },
   },
 });

@@ -12,9 +12,29 @@ test:
     set -euo pipefail
     pnpm run test
     pnpm run build
-    pnpm run preview > preview.log 2>&1 &
+    # 4321 が応答するなら別のサーバーなので、それを検査しないよう先に失敗する
+    # 接続拒否 (curl の exit 7) 以外は、応答が無くタイムアウトした場合も使用中とみなす
+    curl_status=0
+    curl -s -o /dev/null --max-time 5 http://localhost:4321/ || curl_status=$?
+    if [ "$curl_status" -ne 7 ]; then
+        echo "port 4321 is already in use; stop that server first" >&2
+        exit 1
+    fi
+    # --ignore-lock: agent 環境でもフォアグラウンド起動になり、下の kill が効く
+    NO_COLOR=1 pnpm run preview --ignore-lock > preview.log 2>&1 &
     preview_pid=$!
     trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+    # 別のサーバーの応答を準備完了と誤認しないよう、自分のログの ready 行を待つ
+    for _ in $(seq 1 30); do
+        grep -q "localhost:4321/code-tactics-lp" preview.log && break
+        kill -0 "$preview_pid" 2>/dev/null || break
+        sleep 1
+    done
+    if ! grep -q "localhost:4321/code-tactics-lp" preview.log; then
+        echo "preview server failed to start" >&2
+        cat preview.log >&2
+        exit 1
+    fi
     bash scripts/wait-for-preview.sh
     pnpm run smoke:a11y
 
