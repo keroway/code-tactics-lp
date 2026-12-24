@@ -38,7 +38,7 @@
     "lefthook": "^2.1.10",
     "playwright": "^1.61.1",
     "prettier": "3.10.3",
-    "prettier-plugin-astro": "0.14.1",
+    "prettier-plugin-astro": "1.1.2",
     "sharp": "^0.35.5",
     "typescript": "^6.0.3"
   }
