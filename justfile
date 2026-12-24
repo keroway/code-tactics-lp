@@ -12,7 +12,13 @@ test:
     set -euo pipefail
     pnpm run test
     pnpm run build
-    pnpm run preview > preview.log 2>&1 &
+    # 4321 が応答するなら別のサーバーなので、それを検査しないよう先に失敗する
+    if curl -s -o /dev/null http://localhost:4321/; then
+        echo "port 4321 is already in use; stop that server first" >&2
+        exit 1
+    fi
+    # --ignore-lock: agent 環境でもフォアグラウンド起動になり、下の kill が効く
+    pnpm run preview --ignore-lock > preview.log 2>&1 &
     preview_pid=$!
     trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
     bash scripts/wait-for-preview.sh

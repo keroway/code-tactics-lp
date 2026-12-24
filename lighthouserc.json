@@ -1,8 +1,8 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "pnpm run preview",
-      "startServerReadyPattern": "localhost:4321",
+      "startServerCommand": "pnpm run preview --ignore-lock",
+      "startServerReadyPattern": "localhost:4321/code-tactics-lp",
       "url": [
         "http://localhost:4321/code-tactics-lp/",
         "http://localhost:4321/code-tactics-lp/privacy/",

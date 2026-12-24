@@ -93,6 +93,10 @@ pnpm run check
 | `pnpm run smoke:a11y`        | axe-core による a11y スモーク (`pnpm run preview` 起動状態で実行) | `ci.yml` の a11y ジョブ                                                       |
 | `pnpm run lhci`              | Lighthouse CI (閾値は `lighthouserc.json`)                        | `lighthouse.yml`                                                              |
 
+AI agent 環境では `pnpm run preview` がバックグラウンド起動になる。手元で
+フォアグラウンドで起動するときは `pnpm run preview --ignore-lock` を使う
+(`just test` と `pnpm run lhci` は指定済み)。
+
 公開モードの成果物を検査するときは、ビルドと検査の**両方のプロセス**に
 `PUBLIC_REPO_PUBLIC=true` を渡す (`ci.yml` の公開モードと同じ)。
 
