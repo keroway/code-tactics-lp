@@ -6,6 +6,20 @@ import ruleEditorImg from "../assets/game-rule-editor.png";
 import battleLogImg from "../assets/game-battle-log.png";
 import programEditorImg from "../assets/game-program-editor.png";
 import multiUnitBattleImg from "../assets/game-multi-unit-battle.png";
+
+// 擬似ログの全行。HTML に静的出力し (JS 無効でも表示、#542)、演出時は script が流し直す。
+// ルール名・行動名は実画面 (戦闘ログ / プログラムエディタ) の 3 ルールに合わせる (#473)。
+// tick 119 は戦闘ログ画像と同じ内容にする。画像を撮り直すときはここも更新する。
+const logLines = [
+  "tick 119  cpu-tank  eval attack-when-ready -> false",
+  "tick 119  cpu-tank  eval approach-detected-enemy -> true",
+  "tick 119  cpu-tank  action move_to(nearest_enemy)",
+  "tick 119  player-tank  eval attack-when-ready -> false",
+  "tick 119  player-tank  eval approach-detected-enemy -> true",
+  "tick 119  player-tank  action move_to(nearest_enemy)",
+  "tick 119  cpu-tank  moved",
+  "tick 119  player-tank  moved",
+];
 ---
 
 <section id="how-it-works" data-animate class="scroll-mt-20">
@@ -71,6 +85,7 @@ import multiUnitBattleImg from "../assets/game-multi-unit-battle.png";
         data-paused="true"
         class="overflow-hidden rounded-lg border border-slate-800 bg-slate-950/80 p-3 font-mono text-xs text-slate-400"
       >
+        {logLines.map((text) => <p>{`> ${text}`}</p>)}
         <span class="log-stream-cursor">_</span>
       </div>
       <!-- 演出の停止/再生。JS が演出を有効化したときだけ表示する (hidden が既定)。 -->
@@ -140,20 +155,8 @@ import multiUnitBattleImg from "../assets/game-multi-unit-battle.png";
 
 <script is:inline>
   // 戦闘ログの擬似ストリーム演出 (#B-2)。IntersectionObserver 可用かつ reduced-motion でない時のみ、
-  // 可視の間のみ 1 行ずつログを差し込む。非対応・ JS 無効時は全行を静的表示する。
+  // 可視の間のみ 1 行ずつログを差し込む。非対応・ JS 無効時は HTML の静的な全行をそのまま残す。
   (function () {
-    // ルール名・行動名は実画面 (戦闘ログ / プログラムエディタ) の 3 ルールに合わせる (#473)。
-    // tick 119 は戦闘ログ画像と同じ内容にする。画像を撮り直すときはここも更新する。
-    const lines = [
-      "tick 119  cpu-tank  eval attack-when-ready -> false",
-      "tick 119  cpu-tank  eval approach-detected-enemy -> true",
-      "tick 119  cpu-tank  action move_to(nearest_enemy)",
-      "tick 119  player-tank  eval attack-when-ready -> false",
-      "tick 119  player-tank  eval approach-detected-enemy -> true",
-      "tick 119  player-tank  action move_to(nearest_enemy)",
-      "tick 119  cpu-tank  moved",
-      "tick 119  player-tank  moved",
-    ];
     const container = document.getElementById("log-stream");
     if (!container) return;
 
@@ -163,23 +166,17 @@ import multiUnitBattleImg from "../assets/game-multi-unit-battle.png";
 
     const cursor = container.querySelector(".log-stream-cursor");
 
-    function renderStatic() {
-      lines.forEach(function (text) {
-        const row = document.createElement("p");
-        row.textContent = "> " + text;
-        container.insertBefore(row, cursor);
-      });
-    }
+    if (!mediaQuery || !("IntersectionObserver" in window)) return;
+    if (mediaQuery.matches) return;
 
-    if (!mediaQuery || !("IntersectionObserver" in window)) {
-      renderStatic();
-      return;
-    }
-
-    if (mediaQuery.matches) {
-      renderStatic();
-      return;
-    }
+    // 演出を有効化するときだけ、静的な行を控えてから取り除く。
+    const staticRows = Array.from(container.querySelectorAll("p"));
+    const lines = staticRows.map(function (row) {
+      return row.textContent;
+    });
+    staticRows.forEach(function (row) {
+      container.removeChild(row);
+    });
 
     let index = 0;
     let timer = null;
@@ -209,7 +206,7 @@ import multiUnitBattleImg from "../assets/game-multi-unit-battle.png";
     function appendLine() {
       const row = document.createElement("p");
       row.className = "log-stream-line";
-      row.textContent = "> " + lines[index % lines.length];
+      row.textContent = lines[index % lines.length];
       container.insertBefore(row, cursor);
       // 表示行数を抱えすぎないように古い行を間引く (カーソルは除外)
       while (container.children.length > 7) {
