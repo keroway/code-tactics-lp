@@ -27,8 +27,16 @@ function loadInlineScript() {
   return match[1];
 }
 
+// HTML に静的出力される行 (frontmatter の logLines)。
+function loadStaticLines() {
+  const source = readFileSync(HOW_IT_WORKS_SECTION, "utf8");
+  const match = source.match(/const logLines = (\[[\s\S]*?\]);/);
+  assert.ok(match, "HowItWorksSection.astro に logLines が見つからない");
+  return Array.from(vm.runInNewContext(match[1]), (text) => `> ${text}`);
+}
+
 function makeContainer() {
-  const children = [];
+  const children = loadStaticLines().map((textContent) => ({ textContent }));
   const cursor = { isCursor: true };
   children.push(cursor);
   const attrs = {};
@@ -38,6 +46,7 @@ function makeContainer() {
       attrs[name] = value;
     },
     querySelector: () => cursor,
+    querySelectorAll: () => children.filter((el) => !el.isCursor),
     // 実 DOM と同じく ref の直前へ挿入する (カーソルは常に末尾に残る)。
     insertBefore(row, ref) {
       const i = children.indexOf(ref);
@@ -56,7 +65,7 @@ function makeContainer() {
   };
 }
 
-function setupHarness() {
+function setupHarness({ reducedMotion = false, hasObserver = true } = {}) {
   const state = { disconnected: 0 };
   let ioCallback;
   let changeHandler;
@@ -77,7 +86,7 @@ function setupHarness() {
   };
 
   const mediaQuery = {
-    matches: false,
+    matches: reducedMotion,
     addEventListener(type, cb) {
       if (type === "change") changeHandler = cb;
     },
@@ -134,7 +143,9 @@ function setupHarness() {
           ? mediaQuery
           : { matches: false, addEventListener() {} };
       },
-      IntersectionObserver: FakeIntersectionObserver,
+      ...(hasObserver
+        ? { IntersectionObserver: FakeIntersectionObserver }
+        : {}),
       setInterval(cb, ms) {
         intervalActive = true;
         intervalCallback = cb;
@@ -196,6 +207,29 @@ test("reduced-motion のクエリを問い合わせ、container を監視する 
   const h = setupHarness();
   assert.deepEqual(h.queries, [REDUCE_QUERY]);
   assert.deepEqual(h.observed, [h.container]);
+});
+
+test("script 未実行の HTML でも擬似ログ欄に全行が出力される (#542)", () => {
+  const source = readFileSync(HOW_IT_WORKS_SECTION, "utf8");
+  const box = source.match(/<div\s+id="log-stream"[^>]*>([\s\S]*?)<\/div>/);
+  assert.ok(box, "#log-stream が見つからない");
+  assert.match(
+    box[1],
+    /\{logLines\.map\(\(text\) => <p>\{`> \$\{text\}`\}<\/p>\)\}/
+  );
+  assert.equal(loadStaticLines().length, 8);
+});
+
+test("演出を有効化しない場合は静的な全行を重複なく残す (#542)", () => {
+  for (const options of [{ reducedMotion: true }, { hasObserver: false }]) {
+    const h = setupHarness(options);
+    assert.deepEqual(h.lines(), loadStaticLines());
+  }
+});
+
+test("演出を有効化すると静的な行を取り除いてから流し直す (#542)", () => {
+  const h = setupHarness();
+  assert.deepEqual(h.lines(), []);
 });
 
 test("通常設定で viewport に入るとストリームを開始する", () => {
