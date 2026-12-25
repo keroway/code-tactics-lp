@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   changes:
-    name: Detect site changes
+    # 必須チェックは名前で照合されるため、ci.yml の同種ジョブと別名にする (#518)。
+    name: Detect site changes (Lighthouse)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
