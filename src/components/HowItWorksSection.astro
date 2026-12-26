@@ -264,12 +264,18 @@ const logLines = [
       });
     }
 
-    // 再生開始後に OS/ブラウザ設定が reduce へ切り替わった場合、擬似ストリームを止める
-    // (issue 236 / PR 238 と同じパターン)。
+    // 演出の有効化後に OS/ブラウザ設定が reduce へ切り替わった場合、擬似ストリームを止める
+    // (issue 236 / PR 238 と同じパターン)。初回表示前は行が 0 件なので、静的な全行へ戻す (#551)。
     mediaQuery.addEventListener("change", function (event) {
       if (!event.matches) return;
       io.disconnect();
       stop();
+      Array.from(container.querySelectorAll("p")).forEach(function (row) {
+        container.removeChild(row);
+      });
+      staticRows.forEach(function (row) {
+        container.insertBefore(row, cursor);
+      });
       // 停止操作を隠すため、カーソル点滅も止めて静止表示にする (#427)
       container.setAttribute("data-paused", "true");
       if (toggle) toggle.hidden = true;

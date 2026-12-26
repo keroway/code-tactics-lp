@@ -379,6 +379,30 @@ test("reduced-motion へ切り替わるとカーソル点滅も停止し、通�
   assert.equal(h.container.attrs["data-paused"], "true");
 });
 
+test("reduced-motion への切り替えで初回表示の前後とも静的な全行に戻り、再入場しても変わらない (#551)", () => {
+  const cases = {
+    初回表示前: () => {},
+    再生開始直後: (h) => h.enter(),
+    手動停止後: (h) => {
+      h.enter();
+      h.clickToggle();
+    },
+  };
+  for (const [name, arrange] of Object.entries(cases)) {
+    const h = setupHarness();
+    arrange(h);
+    h.toggleReduceMotion(true);
+    assert.deepEqual(h.lines(), loadStaticLines(), name);
+    assert.equal(h.container.children.at(-1), h.cursor, name);
+    h.leave();
+    h.enter();
+    h.toggleReduceMotion(false);
+    h.toggleReduceMotion(true);
+    assert.equal(h.isRunning(), false, name);
+    assert.deepEqual(h.lines(), loadStaticLines(), name);
+  }
+});
+
 test("手動停止後は viewport 再入場でも再開しない", () => {
   const h = setupHarness();
   h.enter();
