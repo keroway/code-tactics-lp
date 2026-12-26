@@ -24,8 +24,8 @@ function loadInlineScript() {
   return match[1];
 }
 
-function setupHarness() {
-  const state = { disconnected: 0 };
+function setupHarness({ reducedMotion = false } = {}) {
+  const state = { listeners: 0, disconnected: 0 };
   let ioCallback;
   let changeHandler;
   let intervalActive = false;
@@ -53,8 +53,9 @@ function setupHarness() {
   });
 
   const mediaQuery = {
-    matches: false,
+    matches: reducedMotion,
     addEventListener(type, cb) {
+      state.listeners++;
       if (type === "change") changeHandler = cb;
     },
   };
@@ -91,6 +92,7 @@ function setupHarness() {
     hidden: true,
     textContent: "ルール強調を停止",
     addEventListener(type, cb) {
+      state.listeners++;
       if (type === "click") clickHandler = cb;
     },
   };
@@ -162,6 +164,15 @@ test("reduced-motion のクエリを問い合わせ、section を監視する (#
   const h = setupHarness();
   assert.deepEqual(h.queries, [REDUCE_QUERY]);
   assert.deepEqual(h.observed, [h.section]);
+});
+
+test("読み込み時点で reduced-motion なら監視も強調もせず、ボタンを隠す (#552)", () => {
+  const h = setupHarness({ reducedMotion: true });
+  assert.deepEqual(h.observed, []);
+  assert.equal(h.state.listeners, 0);
+  assert.equal(h.isRunning(), false);
+  assert.deepEqual(h.activePositions(), []);
+  assert.equal(h.toggle.hidden, true);
 });
 
 test("通常設定で viewport に入るとハイライトを開始する", () => {
