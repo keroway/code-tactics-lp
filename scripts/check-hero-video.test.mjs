@@ -533,6 +533,37 @@ for (const [label, prefix] of [
   });
 }
 
+// poster と各 source を個別に差し替えて、どれか 1 つでも別配信元なら失敗することを固定する。
+const ASSET_ERRORS = {
+  "hero-poster.jpg": /poster 属性に hero-poster\.jpg が指定されていません/,
+  "hero-battle.webm": /source の src に hero-battle\.webm がありません/,
+  "hero-battle.mp4": /source の src に hero-battle\.mp4 がありません/,
+};
+for (const [name, error] of Object.entries(ASSET_ERRORS)) {
+  for (const [label, origin, ok] of [
+    ["検査用ホストの絶対 URL", "https://gate.invalid", false],
+    ["検査用ホストのスキーム相対 URL", "//gate.invalid", false],
+    ["http の site ホスト", "http://keroway.github.io", false],
+    ["site の絶対 URL", "https://keroway.github.io", true],
+    ["site のスキーム相対 URL", "//keroway.github.io", true],
+  ]) {
+    test(`${name} が${label}なら${ok ? "成功" : "失敗"}する（#548）`, async () => {
+      await withTmpDir("check-hero-video-", async (tmp) => {
+        const path = `/code-tactics-lp/${name}`;
+        writeDistHtml(
+          tmp,
+          "index.html",
+          FULL_VIDEO_HTML.replace(path, `${origin}${path}`)
+        );
+        writeHeroAssets(tmp);
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, ok ? 0 : 1, result.stderr);
+        if (!ok) assert.match(result.stderr, error);
+      });
+    });
+  }
+}
+
 test("poster だけ base が正しく source の base が欠落していれば失敗する（#273）", async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(

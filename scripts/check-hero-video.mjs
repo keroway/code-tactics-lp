@@ -56,10 +56,12 @@ function findAttrValue(attrs, name) {
   return attrs.find((a) => a.name === name)?.value;
 }
 
-// astro.config.mjs の base と一致させること。末尾セグメントだけの比較だと、
-// base 欠落や誤ったディレクトリ配下の参照も通ってしまう(#273)。
+// astro.config.mjs の site / base と一致させること。末尾セグメントだけの比較だと、
+// base 欠落や誤ったディレクトリ配下の参照も通ってしまう(#273)。解決基準を
+// 架空のホストにすると、そのホストを明示した参照まで正しい配信元になる(#548)。
+const SITE = "https://keroway.github.io";
 const BASE_PATH = "/code-tactics-lp";
-const PAGE_URL = new URL(`https://gate.invalid${BASE_PATH}/`);
+const PAGE_URL = new URL(`${BASE_PATH}/`, SITE);
 
 // 部分一致だと `hero-poster.jpg.missing` のような別ファイルも通ってしまう(#269)。
 // トップページの配信 URL を基準に解決し、クエリ・フラグメントを除いたパスが
