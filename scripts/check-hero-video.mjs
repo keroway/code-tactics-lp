@@ -211,7 +211,8 @@ function findHeroVideoIssue(html) {
 
   // media 属性付きの source は条件次第で選ばれないため、必須アセットとして数えない。
   // 現在の Hero は media を使わない契約（media="not all" で再生不能になる穴を塞ぐ, #340）。
-  const sources = findDirectSourceAttrs(heroVideo.innerHtml)
+  const directSources = findDirectSourceAttrs(heroVideo.innerHtml);
+  const sources = directSources
     .filter((attrs) => findAttrValue(attrs, "media") === undefined)
     .map((attrs) => ({
       src: findAttrValue(attrs, "src"),
@@ -244,7 +245,29 @@ function findHeroVideoIssue(html) {
   }
 
   // ブラウザは再生可能な最初の source を選ぶので、WebM 優先は並び順が担う(#526)。
-  if (validIndex("hero-battle.webm") > validIndex("hero-battle.mp4")) {
+  // 順序は必須アセット用の絞り込み前の並びで比べる。media="all" 付きや type なしの
+  // MP4 も常に選ばれうるので、WebM より先にあってはならない(#547)。
+  const alwaysMatching = directSources.filter((attrs) =>
+    ["", "all"].includes(
+      (findAttrValue(attrs, "media") ?? "").trim().toLowerCase()
+    )
+  );
+  const firstSelectable = (name) =>
+    alwaysMatching.findIndex((attrs) => {
+      const src = findAttrValue(attrs, "src");
+      const mime = (findAttrValue(attrs, "type") ?? "")
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
+      return (
+        src !== undefined &&
+        refersToAsset(src, name) &&
+        (mime === "" || mime === HERO_SOURCE_TYPES[name])
+      );
+    });
+  if (
+    firstSelectable("hero-battle.webm") > firstSelectable("hero-battle.mp4")
+  ) {
     return "source の順序が不正です（hero-battle.webm を hero-battle.mp4 より前に置いてください）";
   }
 
