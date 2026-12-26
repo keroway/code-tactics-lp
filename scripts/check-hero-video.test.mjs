@@ -464,6 +464,24 @@ for (const [label, attrs] of [
   });
 }
 
+test("type なし WebM を先頭に足しても、正しい WebM より先の MP4 は失敗する（#547）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    const [webm, mp4] = FULL_VIDEO_HTML.match(/<source [^>]*>/g);
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(
+        webm,
+        `<source src="/code-tactics-lp/hero-battle.webm" />${mp4}${webm}`
+      )
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /source の順序が不正です/);
+  });
+});
+
 test('WebM より前の media="not all" 付き MP4 は選ばれないので成功する（#547）', async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(

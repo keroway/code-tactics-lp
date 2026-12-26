@@ -252,7 +252,7 @@ function findHeroVideoIssue(html) {
       (findAttrValue(attrs, "media") ?? "").trim().toLowerCase()
     )
   );
-  const firstSelectable = (name) =>
+  const firstIndex = (name, mimes) =>
     alwaysMatching.findIndex((attrs) => {
       const src = findAttrValue(attrs, "src");
       const mime = (findAttrValue(attrs, "type") ?? "")
@@ -260,13 +260,13 @@ function findHeroVideoIssue(html) {
         .trim()
         .toLowerCase();
       return (
-        src !== undefined &&
-        refersToAsset(src, name) &&
-        (mime === "" || mime === HERO_SOURCE_TYPES[name])
+        src !== undefined && refersToAsset(src, name) && mimes.includes(mime)
       );
     });
+  // 基準にするのは type が正しい WebM だけ。MP4 は type なしでも選ばれうる。
   if (
-    firstSelectable("hero-battle.webm") > firstSelectable("hero-battle.mp4")
+    firstIndex("hero-battle.webm", ["video/webm"]) >
+    firstIndex("hero-battle.mp4", ["video/mp4", ""])
   ) {
     return "source の順序が不正です（hero-battle.webm を hero-battle.mp4 より前に置いてください）";
   }
