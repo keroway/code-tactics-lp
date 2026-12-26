@@ -24,7 +24,7 @@ function loadInlineScript() {
   return match[1];
 }
 
-function setupHarness() {
+function setupHarness({ reducedMotion = false } = {}) {
   const state = { plays: 0, pauses: 0, listeners: 0, disconnected: 0 };
   let ioCallback;
   let changeHandler;
@@ -48,7 +48,7 @@ function setupHarness() {
   const video = new Video();
 
   const mediaQuery = {
-    matches: false,
+    matches: reducedMotion,
     addEventListener(type, cb) {
       state.listeners++;
       if (type === "change") changeHandler = cb;
@@ -96,6 +96,7 @@ function setupHarness() {
   return {
     state,
     video,
+    videoHandlers,
     mediaQuery,
     queries,
     observed,
@@ -121,6 +122,14 @@ test("reduced-motion のクエリを問い合わせ、video を監視する (#52
   const h = setupHarness();
   assert.deepEqual(h.queries, [REDUCE_QUERY]);
   assert.deepEqual(h.observed, [h.video]);
+});
+
+test("読み込み時点で reduced-motion なら監視も再生もしない (#552)", () => {
+  const h = setupHarness({ reducedMotion: true });
+  assert.deepEqual(h.observed, []);
+  assert.equal(h.state.listeners, 0);
+  assert.deepEqual(h.videoHandlers, { pause: [], play: [] });
+  assert.equal(h.state.plays, 0);
 });
 
 test("通常設定の初期表示では自動再生する", () => {
