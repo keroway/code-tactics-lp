@@ -439,6 +439,65 @@ test("MP4 の source が WebM より先にあれば失敗する（#526）", asyn
   });
 });
 
+for (const [label, attrs] of [
+  ['media="all" 付き', 'media="all" type="video/mp4"'],
+  ['大文字と空白を含む media=" ALL " 付き', 'media=" ALL " type="video/mp4"'],
+  ['空の media=""', 'media="" type="video/mp4"'],
+  ["type なし", ""],
+  ["codecs 付き type", "type='video/mp4; codecs=\"avc1\"'"],
+]) {
+  test(`WebM より前に${label}の MP4 source があれば失敗する（#547）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(
+        tmp,
+        "index.html",
+        FULL_VIDEO_HTML.replace(
+          "<source ",
+          `<source ${attrs} src="/code-tactics-lp/hero-battle.mp4" />\n  <source `
+        )
+      );
+      writeHeroAssets(tmp);
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1, result.stdout);
+      assert.match(result.stderr, /source の順序が不正です/);
+    });
+  });
+}
+
+test("type なし WebM を先頭に足しても、正しい WebM より先の MP4 は失敗する（#547）", async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    const [webm, mp4] = FULL_VIDEO_HTML.match(/<source [^>]*>/g);
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(
+        webm,
+        `<source src="/code-tactics-lp/hero-battle.webm" />${mp4}${webm}`
+      )
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /source の順序が不正です/);
+  });
+});
+
+test('WebM より前の media="not all" 付き MP4 は選ばれないので成功する（#547）', async () => {
+  await withTmpDir("check-hero-video-", async (tmp) => {
+    writeDistHtml(
+      tmp,
+      "index.html",
+      FULL_VIDEO_HTML.replace(
+        "<source ",
+        '<source media="not all" src="/code-tactics-lp/hero-battle.mp4" type="video/mp4" />\n  <source '
+      )
+    );
+    writeHeroAssets(tmp);
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
 test("type の大文字小文字と前後空白は許容して成功する（#344）", async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(
