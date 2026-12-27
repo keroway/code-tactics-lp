@@ -27,6 +27,7 @@ function loadInlineScript() {
 function setupHarness({ reducedMotion = false } = {}) {
   const state = { plays: 0, pauses: 0, listeners: 0, disconnected: 0 };
   let ioCallback;
+  let ioOptions;
   let changeHandler;
 
   const videoHandlers = { pause: [], play: [] };
@@ -61,8 +62,9 @@ function setupHarness({ reducedMotion = false } = {}) {
   const observed = [];
 
   class FakeIntersectionObserver {
-    constructor(cb) {
+    constructor(cb, options) {
       ioCallback = cb;
+      ioOptions = options;
     }
     observe(target) {
       observed.push(target);
@@ -107,6 +109,11 @@ function setupHarness({ reducedMotion = false } = {}) {
     mediaQuery,
     queries,
     observed,
+    observerOptions: () => ioOptions,
+    // 交差中のまま表示率だけを指定して通知する (#563)。
+    intersect(intersectionRatio) {
+      notify({ isIntersecting: true, intersectionRatio });
+    },
     enter() {
       notify({ isIntersecting: true, intersectionRatio: 1 });
     },
@@ -149,6 +156,24 @@ test("通常設定の初期表示では自動再生する", () => {
   const h = setupHarness();
   h.enter();
   assert.equal(h.state.plays, 1);
+});
+
+test("表示率の監視閾値は 0.5 (#563)", () => {
+  const h = setupHarness();
+  assert.equal(h.observerOptions()?.threshold, 0.5);
+});
+
+test("交差中でも表示率 0.5 を境に再生と停止が切り替わる (#563)", () => {
+  const h = setupHarness();
+  h.intersect(0.49);
+  assert.equal(h.state.plays, 0);
+  assert.equal(h.video.paused, true);
+  h.intersect(0.5);
+  assert.equal(h.state.plays, 1);
+  assert.equal(h.video.paused, false);
+  h.intersect(0.49);
+  assert.equal(h.state.plays, 1);
+  assert.equal(h.video.paused, true);
 });
 
 test("再生中に reduced-motion へ切り替わると一時停止する", () => {
