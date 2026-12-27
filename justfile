@@ -35,6 +35,8 @@ test:
         cat preview.log >&2
         exit 1
     fi
+    # 親環境の BASE_URL に左右されず、待機も検査も自分で起動した preview に向ける
+    export BASE_URL=http://localhost:4321/code-tactics-lp/
     bash scripts/wait-for-preview.sh
     pnpm run smoke:a11y
 
