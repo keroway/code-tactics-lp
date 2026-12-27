@@ -76,8 +76,10 @@ function setupHarness({ reducedMotion = false } = {}) {
     }
   }
 
+  // 実マークアップに対応する ID・セレクターにだけ要素を返す (#562)。
   const section = {
-    querySelectorAll: () => rows,
+    querySelectorAll: (selector) =>
+      selector === "[data-rule-index]" ? rows : [],
   };
 
   // 監視登録済みの対象にだけ交差通知を送る。
@@ -97,11 +99,16 @@ function setupHarness({ reducedMotion = false } = {}) {
     },
   };
 
+  const elements = new Map([
+    ["program", section],
+    ["program-motion-toggle", toggle],
+  ]);
+  const document = {
+    getElementById: (id) => elements.get(id) ?? null,
+  };
+
   vm.runInNewContext(loadInlineScript(), {
-    document: {
-      getElementById: (id) =>
-        id === "program-motion-toggle" ? toggle : section,
-    },
+    document,
     window: {
       matchMedia: (query) => {
         queries.push(query);
@@ -127,6 +134,7 @@ function setupHarness({ reducedMotion = false } = {}) {
 
   return {
     state,
+    document,
     rows,
     section,
     queries,
@@ -164,6 +172,15 @@ test("reduced-motion のクエリを問い合わせ、section を監視する (#
   const h = setupHarness();
   assert.deepEqual(h.queries, [REDUCE_QUERY]);
   assert.deepEqual(h.observed, [h.section]);
+});
+
+test("DOM スタブは未知の ID・セレクターに要素を返さない (#562)", () => {
+  const { document, section, rows, toggle } = setupHarness();
+  assert.equal(document.getElementById("program"), section);
+  assert.equal(document.getElementById("program-motion-toggle"), toggle);
+  assert.equal(document.getElementById("unknown"), null);
+  assert.deepEqual(section.querySelectorAll("[data-rule-index]"), rows);
+  assert.deepEqual(section.querySelectorAll("[data-unknown]"), []);
 });
 
 test("読み込み時点で reduced-motion なら監視も強調もせず、ボタンを隠す (#552)", () => {

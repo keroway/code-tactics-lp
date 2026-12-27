@@ -72,8 +72,14 @@ function setupHarness({ reducedMotion = false } = {}) {
     }
   }
 
+  // 実マークアップに対応するセレクターにだけ要素を返す (#562)。
+  const document = {
+    querySelector: (selector) =>
+      selector === "video[data-motion-optional]" ? video : null,
+  };
+
   vm.runInNewContext(loadInlineScript(), {
-    document: { querySelector: () => video },
+    document,
     HTMLVideoElement: Video,
     window: {
       matchMedia: (query) => {
@@ -95,6 +101,7 @@ function setupHarness({ reducedMotion = false } = {}) {
 
   return {
     state,
+    document,
     video,
     videoHandlers,
     mediaQuery,
@@ -122,6 +129,12 @@ test("reduced-motion のクエリを問い合わせ、video を監視する (#52
   const h = setupHarness();
   assert.deepEqual(h.queries, [REDUCE_QUERY]);
   assert.deepEqual(h.observed, [h.video]);
+});
+
+test("DOM スタブは未知のセレクターに要素を返さない (#562)", () => {
+  const { document, video } = setupHarness();
+  assert.equal(document.querySelector("video[data-motion-optional]"), video);
+  assert.equal(document.querySelector("video[data-unknown]"), null);
 });
 
 test("読み込み時点で reduced-motion なら監視も再生もしない (#552)", () => {
