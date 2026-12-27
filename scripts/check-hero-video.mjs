@@ -39,6 +39,13 @@ const HERO_SOURCE_TYPES = {
 const VIDEO_ELEMENT_PATTERN =
   /<video\b((?:"[^"]*"|'[^']*'|[^>"'])*)>([\s\S]*?)<\/video>/gi;
 const SOURCE_TAG_PATTERN = /<source\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
+// video 要素を探すときは source の開始タグを属性ごと先に読み飛ばし、属性値内の
+// 疑似 video を拾わない(#555)。閉じタグの無い video の開始タグも同じ理由で読み飛ばす。
+// video 要素に一致したときだけ 2 番目(属性)・3 番目(内側)のグループが埋まる。
+const VIDEO_SEARCH_PATTERN = new RegExp(
+  `${SOURCE_TAG_PATTERN.source}|${VIDEO_ELEMENT_PATTERN.source}|<video\\b(?:"[^"]*"|'[^']*'|[^>"'])*>`,
+  "gi"
+);
 // 属性を名前単位で読む。`title="poster='...'"` のような他属性の値の中身を
 // poster / src と誤認しない。data-poster / data-src も名前が一致しないので除外される(#267, #318)。
 const ATTRIBUTE_PATTERN =
@@ -181,8 +188,10 @@ function findHeroVideoIssue(html) {
   }
   // HeroSection の再生処理は querySelector で最初の一致だけを監視するので、
   // 検査対象も最初の 1 件に揃える(#502)。
-  for (const m of inertFree.matchAll(VIDEO_ELEMENT_PATTERN)) {
-    const attrs = parseAttributes(m[1]);
+  for (const m of inertFree.matchAll(VIDEO_SEARCH_PATTERN)) {
+    const [, , videoAttributes, innerHtml] = m;
+    if (videoAttributes === undefined) continue;
+    const attrs = parseAttributes(videoAttributes);
     if (attrs.some((a) => a.name === "data-motion-optional")) {
       // 自身または祖先が hidden・inert の動画は表示・操作できない(#453)。
       if (
@@ -191,7 +200,7 @@ function findHeroVideoIssue(html) {
       ) {
         return "Hero 動画が hidden または inert で非表示・操作不可になっています";
       }
-      heroVideo = { attrs, innerHtml: m[2] };
+      heroVideo = { attrs, innerHtml };
       break;
     }
   }
