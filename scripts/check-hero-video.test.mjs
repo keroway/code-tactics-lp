@@ -232,6 +232,35 @@ test("div の title 属性の値に疑似 video があるだけなら実 video �
   });
 });
 
+for (const [label, html, ok] of [
+  [
+    "source の title 属性の値にだけ video がある",
+    `<audio><source title='${FULL_VIDEO_HTML}'></audio>`,
+    false,
+  ],
+  [
+    "閉じタグの無い video の title 属性の値にだけ video がある",
+    `<video title='${FULL_VIDEO_HTML}'>`,
+    false,
+  ],
+  [
+    "属性値に疑似 video を持つ source の後に実 video がある",
+    `<audio><source title='<video data-motion-optional></video>'></audio>${FULL_VIDEO_HTML}`,
+    true,
+  ],
+]) {
+  test(`${label}場合は${ok ? "成功" : "失敗"}する（#555）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(tmp, "index.html", html);
+      writeHeroAssets(tmp);
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, ok ? 0 : 1, result.stderr);
+      if (!ok)
+        assert.match(result.stderr, /静止画フォールバックで出力されています/);
+    });
+  });
+}
+
 test("実 video 内の別要素の属性値にある疑似 source は数えず失敗する（#324）", async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(
