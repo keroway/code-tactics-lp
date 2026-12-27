@@ -45,8 +45,11 @@ function makeContainer() {
     setAttribute(name, value) {
       attrs[name] = value;
     },
-    querySelector: () => cursor,
-    querySelectorAll: () => children.filter((el) => !el.isCursor),
+    // 実マークアップに対応するセレクターにだけ要素を返す (#562)。
+    querySelector: (selector) =>
+      selector === ".log-stream-cursor" ? cursor : null,
+    querySelectorAll: (selector) =>
+      selector === "p" ? children.filter((el) => !el.isCursor) : [],
     // 実 DOM と同じく ref の直前へ挿入する (カーソルは常に末尾に残る)。
     insertBefore(row, ref) {
       const i = children.indexOf(ref);
@@ -117,25 +120,31 @@ function setupHarness({ reducedMotion = false, hasObserver = true } = {}) {
     ioCallback([entry]);
   }
 
-  vm.runInNewContext(loadInlineScript(), {
-    document: {
-      getElementById: (id) => (id === "log-stream-toggle" ? toggle : container),
-      createElement: () => {
-        const classes = new Set();
-        return {
-          className: "",
-          textContent: "",
-          classList: {
-            add(name) {
-              classes.add(name);
-            },
-            has(name) {
-              return classes.has(name);
-            },
+  const elements = new Map([
+    ["log-stream", container],
+    ["log-stream-toggle", toggle],
+  ]);
+  const document = {
+    getElementById: (id) => elements.get(id) ?? null,
+    createElement: () => {
+      const classes = new Set();
+      return {
+        className: "",
+        textContent: "",
+        classList: {
+          add(name) {
+            classes.add(name);
           },
-        };
-      },
+          has(name) {
+            return classes.has(name);
+          },
+        },
+      };
     },
+  };
+
+  vm.runInNewContext(loadInlineScript(), {
+    document,
     window: {
       matchMedia: (query) => {
         queries.push(query);
@@ -171,7 +180,8 @@ function setupHarness({ reducedMotion = false, hasObserver = true } = {}) {
     container,
     queries,
     observed,
-    cursor: container.querySelector(),
+    document,
+    cursor: container.querySelector(".log-stream-cursor"),
     intervalMs: () => intervalMs,
     // 登録された周期処理を 1 回分進める。停止中は呼べない。
     tick() {
@@ -207,6 +217,19 @@ test("reduced-motion のクエリを問い合わせ、container を監視する 
   const h = setupHarness();
   assert.deepEqual(h.queries, [REDUCE_QUERY]);
   assert.deepEqual(h.observed, [h.container]);
+});
+
+test("DOM スタブは未知の ID・セレクターに要素を返さない (#562)", () => {
+  const { document, container, cursor, toggle } = setupHarness({
+    reducedMotion: true,
+  });
+  assert.equal(document.getElementById("log-stream"), container);
+  assert.equal(document.getElementById("log-stream-toggle"), toggle);
+  assert.equal(document.getElementById("unknown"), null);
+  assert.equal(container.querySelector(".log-stream-cursor"), cursor);
+  assert.equal(container.querySelector(".unknown"), null);
+  assert.equal(container.querySelectorAll("p").length, 8);
+  assert.deepEqual(container.querySelectorAll("li"), []);
 });
 
 test("script 未実行の HTML でも擬似ログ欄に全行が出力される (#542)", () => {
