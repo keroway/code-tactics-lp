@@ -1260,6 +1260,75 @@ for (const [label, uri] of [
   });
 }
 
+const NS = "http://www.sitemaps.org/schemas/sitemap/0.9";
+
+// ルート要素に接頭辞付きの namespace 宣言を足す。
+const withPrefix = (xml, root, uri) =>
+  xml.replace(`<${root} `, `<${root} xmlns:s="${uri}" `);
+
+for (const [file, key, xml, root, parent] of [
+  ["sitemap-0.xml", "sitemapXml", VALID_SITEMAP_XML, "urlset", "url"],
+  ["sitemap-index.xml", "indexXml", VALID_INDEX_XML, "sitemapindex", "sitemap"],
+]) {
+  for (const [label, uri] of [
+    ["", NS],
+    ["（文字参照の宣言）", "http://www.sitemaps.org/schemas/sitemap/&#48;.9"],
+  ]) {
+    test(`${file} の 1 個の ${parent} に接頭辞付き loc が足されたら失敗する${label}（#556）`, async () => {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, {
+          [key]: withPrefix(xml, root, uri).replace(
+            "</loc>",
+            `</loc><s:loc>${SITE_URL}/unexpected/</s:loc>`
+          ),
+        });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /<loc> が 2 個です/);
+      });
+    });
+  }
+
+  test(`${file} の別 namespace の接頭辞付き loc は件数に含めない（#556）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        [key]: withPrefix(xml, root, "urn:other").replace(
+          "</loc>",
+          "</loc><s:loc>urn:ignored</s:loc>"
+        ),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 0, result.stderr);
+    });
+  });
+
+  test(`${file} の要素がすべて接頭辞付きの標準 namespace でも成功する（#556）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        [key]: xml
+          .replace(`xmlns="${NS}"`, `xmlns:s="${NS}"`)
+          .replace(/<(\/?)(urlset|sitemapindex|url|sitemap|loc)\b/g, "<$1s:$2"),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 0, result.stderr);
+    });
+  });
+}
+
+test("接頭辞付きの url 要素に隠れた想定外 URL は失敗する（#556）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      sitemapXml: withPrefix(VALID_SITEMAP_XML, "urlset", NS).replace(
+        "</urlset>",
+        `<s:url><s:loc>${SITE_URL}/unexpected/</s:loc></s:url></urlset>`
+      ),
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /想定外: .*\/unexpected\//);
+  });
+});
+
 test("すべて整合していれば成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp);

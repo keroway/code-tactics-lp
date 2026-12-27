@@ -318,8 +318,12 @@ function extractLocs(xml, root, parent) {
   const body = stripNonElements(xml);
   const tagRe =
     /<(\/?)([A-Za-z_][\w:.-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+  // path は標準 namespace の要素ならローカル名、それ以外は表記どおりの名前を
+  // 持つ（#556）。`s:loc` のような接頭辞付きの表記も同じ要素として数え、別
+  // namespace の拡張要素（`image:loc` など）は `:` が残るので一致しない。
   const path = [];
   const nsStack = [];
+  const scopeStack = [];
   const locs = [];
   let error = null;
   let locStart = null;
@@ -327,42 +331,50 @@ function extractLocs(xml, root, parent) {
   for (const m of body.matchAll(tagRe)) {
     const [, closing, name, attrs, selfClosing] = m;
     if (closing) {
-      if (
-        locStart !== null &&
-        name === "loc" &&
-        path.join("/") === `${root}/${parent}/loc`
-      ) {
+      // タグの対応は findXmlSyntaxError が検査済みなので、閉じる要素は末尾。
+      const segment = path.at(-1);
+      if (locStart !== null && path.join("/") === `${root}/${parent}/loc`) {
         locs.push(decodeXmlText(body.slice(locStart, m.index).trim()));
         locStart = null;
       }
-      if (name === parent && path.join("/") === `${root}/${parent}`) {
+      if (segment === parent && path.join("/") === `${root}/${parent}`) {
         if (locCount !== 1 && !error) {
           error = `<${parent}> の直接の子 <loc> が ${locCount} 個です（ちょうど 1 個必要）`;
         }
       }
       path.pop();
       nsStack.pop();
+      scopeStack.pop();
       continue;
     }
     // 宣言は属性名が xmlns のものだけ。他の属性の値は見ない（#493）。
-    const rawDeclared = parseAttributes(attrs).find(
-      ([n]) => n === "xmlns"
-    )?.[1];
+    const attrPairs = parseAttributes(attrs);
+    const rawDeclared = attrPairs.find(([n]) => n === "xmlns")?.[1];
     // 接頭辞付き宣言（#494）と同じく、1 回だけ復号してから比較・継承する（#513）。
     const declared =
       rawDeclared === undefined ? undefined : decodeXmlText(rawDeclared);
+    // 子要素での xmlns 再宣言・解除（#372）。有効な default namespace と接頭辞の
+    // 束縛（#556）を継承しながら追跡し、root/parent/loc が標準 namespace を
+    // 外れたら拒否する。
+    const defaultNs = declared ?? nsStack.at(-1);
+    const scope = new Map(scopeStack.at(-1));
+    for (const [attrName, rawUri] of attrPairs) {
+      if (attrName.startsWith("xmlns:")) {
+        scope.set(attrName.slice(6), decodeXmlText(rawUri));
+      }
+    }
+    const colon = name.indexOf(":");
+    const ns = colon === -1 ? defaultNs : scope.get(name.slice(0, colon));
+    const segment = ns === SITEMAP_NS ? name.slice(colon + 1) : name;
     if (path.length === 0) {
-      if (name !== root) {
+      if (segment !== root) {
         error = `ルート要素が <${root}> ではなく <${name}> です`;
-      } else if (declared !== SITEMAP_NS) {
+      } else if (ns !== SITEMAP_NS) {
         error = `<${root}> に標準 namespace ${SITEMAP_NS} の宣言がありません`;
       }
     }
-    // 子要素での xmlns 再宣言・解除（#372）。有効な default namespace を継承
-    // しながら追跡し、root/parent/loc が標準 namespace を外れたら拒否する。
-    const ns = declared ?? nsStack.at(-1);
     const chain = `${root}/${parent}/loc`;
-    const here = [...path, name].join("/");
+    const here = [...path, segment].join("/");
     if (
       !error &&
       (chain === here || chain.startsWith(`${here}/`)) &&
@@ -373,21 +385,22 @@ function extractLocs(xml, root, parent) {
     // 各 parent（url / sitemap）は直接の子 loc をちょうど 1 個持つ（#433）。
     // 集合比較だけだと、複数 loc を 1 個の parent に詰めた入力を通してしまう。
     const parentPath = `${root}/${parent}`;
-    if (name === "loc" && path.join("/") === parentPath) {
+    if (segment === "loc" && path.join("/") === parentPath) {
       locCount += 1;
       // 自己終了の空 loc は URL 配列に入らないので、ここで拒否する（#492）。
       if (selfClosing && !error) error = `<${parent}> の <loc> が空です`;
     }
-    if (name === parent && path.join("/") === root) {
+    if (segment === parent && path.join("/") === root) {
       locCount = 0;
       if (selfClosing && !error) {
         error = `<${parent}> の直接の子 <loc> が 0 個です（ちょうど 1 個必要）`;
       }
     }
     if (selfClosing) continue;
-    path.push(name);
-    nsStack.push(ns);
-    if (name === "loc" && path.join("/") === `${root}/${parent}/loc`) {
+    path.push(segment);
+    nsStack.push(defaultNs);
+    scopeStack.push(scope);
+    if (path.join("/") === `${root}/${parent}/loc`) {
       locStart = m.index + m[0].length;
     }
   }
