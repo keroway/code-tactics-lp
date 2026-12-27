@@ -26,7 +26,8 @@ AI ルール (行動ルール式 / 簡易プログラム) を設定し、自動�
 🌐 **公開中** — Astro + Tailwind CSS で実装し、GitHub Pages へ自動デプロイ済み。
 
 - ライブ: <https://keroway.github.io/code-tactics-lp/>
-- main への push で GitHub Actions が自動ビルド・デプロイする
+- main への push のうち対象パスの変更を含むものは、GitHub Actions が自動ビルド・デプロイする
+  (条件は [Deploy](#deploy) を参照)
 
 デザイン基盤 (配色/タイポグラフィ・SEO/OGP・アクセシビリティ・スクロール演出・回遊ナビ・
 モバイルナビ・FAQ・404 ページ) は実装済み。CI で Lighthouse 計測とリンク切れ検出も継続している。
@@ -140,10 +141,13 @@ CI (`.github/workflows/ci.yml` / `deploy.yml` / `lighthouse.yml`) は各ワー�
 
 ## Deploy
 
-`main` への push で GitHub Actions の `Deploy to GitHub Pages`
-(`.github/workflows/deploy.yml`) が自動でビルド・デプロイする。
+GitHub Actions の `Deploy to GitHub Pages`
+([`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml)) は、`main` への push が
+対象パスの変更を含むときだけ自動でビルド・デプロイする。対象の一覧は `deploy.yml` の
+`on.push.paths` を参照。`README.md` や `docs/` など対象外のファイルだけを変更した push では
+起動しない。
 
-手動で再デプロイしたい場合は GitHub の Actions タブから
+対象外の変更後にデプロイが必要な場合や、手動で再デプロイしたい場合は GitHub の Actions タブから
 `Deploy to GitHub Pages` ワークフローを開き、`Run workflow` (`workflow_dispatch`)
 で `main` を選んで実行する。CLI からは:
 
