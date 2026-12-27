@@ -222,9 +222,10 @@ function findHeroVideoIssue(html) {
 
   // media 属性付きの source は条件次第で選ばれないため、必須アセットとして数えない。
   // 現在の Hero は media を使わない契約（media="not all" で再生不能になる穴を塞ぐ, #340）。
+  // 値なし `media` は findAttrValue が undefined を返すため、属性名の存在で判定する(#557)。
   const directSources = findDirectSourceAttrs(heroVideo.innerHtml);
   const sources = directSources
-    .filter((attrs) => findAttrValue(attrs, "media") === undefined)
+    .filter((attrs) => !attrs.some((a) => a.name === "media"))
     .map((attrs) => ({
       src: findAttrValue(attrs, "src"),
       type: findAttrValue(attrs, "type"),
