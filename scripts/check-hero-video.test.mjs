@@ -377,6 +377,25 @@ test("片方の source だけ media 属性があれば失敗する（#340）", a
   });
 });
 
+for (const [label, media] of [
+  ["値なしの media", "media"],
+  ['空の media=""', 'media=""'],
+]) {
+  test(`両 source に${label}があれば失敗する（#557）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(
+        tmp,
+        "index.html",
+        FULL_VIDEO_HTML.replaceAll("<source ", `<source ${media} `)
+      );
+      writeHeroAssets(tmp);
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /hero-battle\.webm, hero-battle\.mp4/);
+    });
+  });
+}
+
 test("poster が別ファイル名(末尾に文字列付き)なら失敗する（#269）", async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(
