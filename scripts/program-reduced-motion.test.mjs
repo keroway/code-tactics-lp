@@ -24,7 +24,7 @@ function loadInlineScript() {
   return match[1];
 }
 
-function setupHarness({ reducedMotion = false } = {}) {
+function setupHarness({ reducedMotion = false, hasObserver = true } = {}) {
   const state = { listeners: 0, disconnected: 0 };
   let ioCallback;
   let changeHandler;
@@ -108,6 +108,11 @@ function setupHarness({ reducedMotion = false } = {}) {
     getElementById: (id) => elements.get(id) ?? null,
   };
 
+  // 非対応環境では window とグローバルの両方からキー自体を省く (#577)。
+  const observerGlobals = hasObserver
+    ? { IntersectionObserver: FakeIntersectionObserver }
+    : {};
+
   vm.runInNewContext(loadInlineScript(), {
     document,
     window: {
@@ -117,7 +122,7 @@ function setupHarness({ reducedMotion = false } = {}) {
           ? mediaQuery
           : { matches: false, addEventListener() {} };
       },
-      IntersectionObserver: FakeIntersectionObserver,
+      ...observerGlobals,
       setInterval(cb, ms) {
         intervalActive = true;
         intervalCallback = cb;
@@ -129,7 +134,7 @@ function setupHarness({ reducedMotion = false } = {}) {
         intervalCallback = null;
       },
     },
-    IntersectionObserver: FakeIntersectionObserver,
+    ...observerGlobals,
     Array,
   });
 
@@ -198,6 +203,15 @@ test("行のスタブは data-rule-index だけに番号を返す (#576)", () =>
 
 test("読み込み時点で reduced-motion なら監視も強調もせず、ボタンを隠す (#552)", () => {
   const h = setupHarness({ reducedMotion: true });
+  assert.deepEqual(h.observed, []);
+  assert.equal(h.state.listeners, 0);
+  assert.equal(h.isRunning(), false);
+  assert.deepEqual(h.activePositions(), []);
+  assert.equal(h.toggle.hidden, true);
+});
+
+test("IntersectionObserver がなければ強調を開始せず、ボタンを隠したままにする (#577)", () => {
+  const h = setupHarness({ hasObserver: false });
   assert.deepEqual(h.observed, []);
   assert.equal(h.state.listeners, 0);
   assert.equal(h.isRunning(), false);

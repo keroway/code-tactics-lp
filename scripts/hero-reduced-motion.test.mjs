@@ -24,7 +24,7 @@ function loadInlineScript() {
   return match[1];
 }
 
-function setupHarness({ reducedMotion = false } = {}) {
+function setupHarness({ reducedMotion = false, hasObserver = true } = {}) {
   const state = { plays: 0, pauses: 0, listeners: 0, disconnected: 0 };
   let ioCallback;
   let ioOptions;
@@ -80,6 +80,11 @@ function setupHarness({ reducedMotion = false } = {}) {
       selector === "video[data-motion-optional]" ? video : null,
   };
 
+  // 非対応環境では window とグローバルの両方からキー自体を省く (#577)。
+  const observerGlobals = hasObserver
+    ? { IntersectionObserver: FakeIntersectionObserver }
+    : {};
+
   vm.runInNewContext(loadInlineScript(), {
     document,
     HTMLVideoElement: Video,
@@ -90,9 +95,9 @@ function setupHarness({ reducedMotion = false } = {}) {
           ? mediaQuery
           : { matches: false, addEventListener() {} };
       },
-      IntersectionObserver: FakeIntersectionObserver,
+      ...observerGlobals,
     },
-    IntersectionObserver: FakeIntersectionObserver,
+    ...observerGlobals,
   });
 
   // 監視登録済みの対象にだけ交差通知を送る。
@@ -146,6 +151,14 @@ test("DOM スタブは未知のセレクターに要素を返さない (#562)", 
 
 test("読み込み時点で reduced-motion なら監視も再生もしない (#552)", () => {
   const h = setupHarness({ reducedMotion: true });
+  assert.deepEqual(h.observed, []);
+  assert.equal(h.state.listeners, 0);
+  assert.deepEqual(h.videoHandlers, { pause: [], play: [] });
+  assert.equal(h.state.plays, 0);
+});
+
+test("IntersectionObserver がなければイベント登録も再生もしない (#577)", () => {
+  const h = setupHarness({ hasObserver: false });
   assert.deepEqual(h.observed, []);
   assert.equal(h.state.listeners, 0);
   assert.deepEqual(h.videoHandlers, { pause: [], play: [] });
