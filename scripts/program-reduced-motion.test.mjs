@@ -36,7 +36,8 @@ function setupHarness({ reducedMotion = false } = {}) {
   const rows = [0, 1, 2, 3, 0, 1, 2, 3].map((i) => {
     const classes = new Set();
     return {
-      getAttribute: () => String(i),
+      // 実 DOM と同じく、持っていない属性には null を返す (#576)。
+      getAttribute: (name) => (name === "data-rule-index" ? String(i) : null),
       classList: {
         toggle(name, on) {
           if (on) classes.add(name);
@@ -181,6 +182,18 @@ test("DOM スタブは未知の ID・セレクターに要素を返さない (#5
   assert.equal(document.getElementById("unknown"), null);
   assert.deepEqual(section.querySelectorAll("[data-rule-index]"), rows);
   assert.deepEqual(section.querySelectorAll("[data-unknown]"), []);
+});
+
+test("行のスタブは data-rule-index だけに番号を返す (#576)", () => {
+  const { rows } = setupHarness();
+  assert.deepEqual(
+    rows.map((row) => row.getAttribute("data-rule-index")),
+    ["0", "1", "2", "3", "0", "1", "2", "3"]
+  );
+  assert.deepEqual(
+    rows.map((row) => row.getAttribute("data-unknown")),
+    Array(rows.length).fill(null)
+  );
 });
 
 test("読み込み時点で reduced-motion なら監視も強調もせず、ボタンを隠す (#552)", () => {
