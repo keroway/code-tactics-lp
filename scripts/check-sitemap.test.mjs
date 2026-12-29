@@ -1329,6 +1329,47 @@ test("接頭辞付きの url 要素に隠れた想定外 URL は失敗する（#
   });
 });
 
+// XML の空白は SP / TAB / CR / LF だけ（XML 1.0 §2.3 の S）。JavaScript の `\s`
+// が追加で受理する文字は、属性領域のどこにあっても整形式エラー（#585）。
+for (const [label, separator] of [
+  ["U+00A0", "\u00a0"],
+  ["U+3000", "\u3000"],
+]) {
+  for (const [position, from, to] of [
+    ["属性の前", "<urlset ", `<urlset${separator}`],
+    ["= の前", "xmlns=", `xmlns${separator}=`],
+    ["= の後", "xmlns=", `xmlns=${separator}`],
+    ["開始タグの末尾", '0.9">', `0.9"${separator}>`],
+  ]) {
+    test(`${position}の区切りが ${label} なら失敗する（#585）`, async () => {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, {
+          sitemapXml: VALID_SITEMAP_XML.replace(from, to),
+        });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 1);
+        assert.match(
+          result.stderr,
+          /sitemap-0\.xml が正しい XML ではありません/
+        );
+      });
+    });
+  }
+}
+
+test("属性の区切りがタブ・CR・LF なら成功する（#585）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      sitemapXml: VALID_SITEMAP_XML.replace(
+        /<urlset xmlns="([^"]*)">/,
+        '<urlset\t\r\nxmlns\t=\r\n"$1"\t\r\n>'
+      ),
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
 test("すべて整合していれば成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp);
