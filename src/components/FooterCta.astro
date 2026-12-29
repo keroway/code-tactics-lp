@@ -20,23 +20,23 @@ import {
       href={withUtm(PLAY_URL, "footer-cta")}
       class="btn-primary"
       aria-label={externalLinkLabel("今すぐプレイ")}
-      {...EXTERNAL_LINK_ATTRS}>今すぐプレイ</a
+      {...EXTERNAL_LINK_ATTRS}
     >
-    {
-      REPO_IS_PUBLIC ? (
-        <a
-          href={REPO_URL}
-          class="btn-ghost"
-          aria-label={externalLinkLabel("GitHub を見る")}
-          {...EXTERNAL_LINK_ATTRS}
-        >
-          GitHub を見る
-        </a>
-      ) : (
-        <span class="btn-ghost-disabled" aria-disabled="true">
-          GitHub（準備中）
-        </span>
-      )
-    }
+      今すぐプレイ
+    </a>
+    {REPO_IS_PUBLIC ? (
+      <a
+        href={REPO_URL}
+        class="btn-ghost"
+        aria-label={externalLinkLabel("GitHub を見る")}
+        {...EXTERNAL_LINK_ATTRS}
+      >
+        GitHub を見る
+      </a>
+    ) : (
+      <span class="btn-ghost-disabled" aria-disabled="true">
+        GitHub（準備中）
+      </span>
+    )}
   </div>
 </section>

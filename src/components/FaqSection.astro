@@ -43,10 +43,10 @@ const faqJsonLd = {
 <section id="faq" data-animate class="scroll-mt-20">
   <p class="eyebrow">faq</p>
   <h2 class="mt-3 text-2xl font-bold sm:text-3xl">よくある質問</h2>
-  <div
-    class="mt-8 divide-y divide-slate-800 overflow-hidden rounded-lg border border-slate-800 bg-slate-900/50"
-  >
-    {faq.map((item) => <FaqItem q={item.q} a={item.a} />)}
+  <div class="mt-8 divide-y divide-slate-800 overflow-hidden rounded-lg border border-slate-800 bg-slate-900/50">
+    {faq.map((item) => (
+      <FaqItem q={item.q} a={item.a} />
+    ))}
   </div>
 </section>
 

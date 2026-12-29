@@ -94,10 +94,8 @@ const roadmap = [
     の基本形から、複数ユニット戦、障害物、ユニット・武器種、簡易プログラム言語、キャンペーン（チュートリアル兼用）、プレイヤープロフィールまで実装が完了。非同期対戦・ランキングは機能を実装済みで、公開サーバーは準備中です。現在は正式リリースに向けたバランス調整を磨き込む段階に入っています。デスクトップ向けのネイティブ版もリリース準備中です。
   </p>
   <ol class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {
-      roadmap.map((r) => (
-        <RoadmapCard version={r.version} status={r.status} items={r.items} />
-      ))
-    }
+    {roadmap.map((r) => (
+      <RoadmapCard version={r.version} status={r.status} items={r.items} />
+    ))}
   </ol>
 </section>
