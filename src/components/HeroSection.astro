@@ -139,9 +139,10 @@ const withBase = (p: string) => `${base}/${p}`.replace(/\/+/g, "/");
       wasPlaying = false;
     });
     video.addEventListener("play", function () {
+      // 停止後に遅れて届いた play 通知では手動停止を解除せず、再生中ともみなさない。
+      if (video.paused) return;
       userPaused = false;
-      // 停止後に遅れて届いた play 通知は再生中とみなさない。
-      if (!video.paused) wasPlaying = true;
+      wasPlaying = true;
     });
 
     const observer = new IntersectionObserver(
@@ -156,8 +157,11 @@ const withBase = (p: string) => `${base}/${p}`.replace(/\/+/g, "/");
             if (!video.paused) wasPlaying = true;
           } else {
             // 既に停止中なら pause イベントは発火しないので数えない。
-            if (!video.paused) pendingAutoPauses++;
-            else if (wasPlaying) userPaused = true;
+            if (!video.paused) {
+              // 再生中なら再開済み。play 通知が未着でも手動停止を解除する。
+              userPaused = false;
+              pendingAutoPauses++;
+            } else if (wasPlaying) userPaused = true;
             wasPlaying = false;
             video.pause();
           }

@@ -209,7 +209,8 @@ test("reduced-motion へ切り替わった後は viewport 再入場でも再生�
 test("手動停止後は viewport 再入場でも再生しない", () => {
   const h = setupHarness();
   h.enter();
-  h.fire("pause"); // 表示中に利用者が controls で停止
+  h.video.paused = true; // 表示中に利用者が controls で停止
+  h.fire("pause");
   h.leave();
   h.fire("pause"); // 画面外移動による自動停止の pause イベント
   h.enter();
@@ -244,7 +245,8 @@ test("遅延通知の後でも、表示中の手動停止は尊重する", () =>
   h.enter();
   h.fire("pause"); // 自動停止の遅延通知
   h.fire("play");
-  h.fire("pause"); // 利用者が controls で停止
+  h.video.paused = true; // 利用者が controls で停止
+  h.fire("pause");
   h.leave();
   h.fire("pause");
   h.enter();
@@ -308,10 +310,38 @@ test("自動再生が拒否された後に画面外へ出ても、再入場で�
 test("手動停止後に利用者が再生し直すと、再入場で再び自動再生する", () => {
   const h = setupHarness();
   h.enter();
+  h.video.paused = true; // 利用者が controls で停止
   h.fire("pause");
-  h.fire("play"); // 利用者が controls で再生
+  h.video.paused = false; // 利用者が controls で再生
+  h.fire("play");
   h.leave();
   h.fire("pause");
   h.enter();
   assert.equal(h.state.plays, 2);
+  assert.equal(h.video.paused, false);
+});
+
+test("手動で再開した直後に画面外へ出て play 通知が遅れても、再入場で再生する (#582)", () => {
+  const h = setupHarness();
+  h.enter();
+  h.video.paused = true; // 利用者が controls で停止
+  h.fire("pause");
+  h.video.paused = false; // 利用者が controls で再生 (通知はまだ届いていない)
+  h.leave();
+  h.fire("play");
+  h.fire("pause");
+  h.enter();
+  assert.equal(h.state.plays, 2);
+});
+
+test("手動停止後に遅れて届いた play 通知では停止を解除しない (#582)", () => {
+  const h = setupHarness();
+  h.enter();
+  h.video.pause(); // 利用者が controls で停止 (通知はまだ届いていない)
+  h.leave();
+  h.fire("play"); // 最初の再生の遅延通知
+  h.enter();
+  h.fire("pause"); // 手動停止の遅延通知
+  assert.equal(h.state.plays, 1);
+  assert.equal(h.video.paused, true);
 });
