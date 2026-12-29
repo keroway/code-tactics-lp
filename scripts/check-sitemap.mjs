@@ -514,32 +514,47 @@ if (missing.length > 0 || unexpected.length > 0) {
   process.exit(1);
 }
 
-function extractSitemapUrl(txt) {
-  const line = txt.split("\n").find((l) => l.startsWith("Sitemap:"));
-  return line?.slice("Sitemap:".length).trim();
+// 1 行目だけを見ると 2 行目以降の不一致を見逃すので、全行を集める（#586）。
+function extractSitemapUrls(txt) {
+  return new Set(
+    txt
+      .split("\n")
+      .filter((l) => l.startsWith("Sitemap:"))
+      .map((l) => l.slice("Sitemap:".length).trim())
+  );
 }
 
-const robotsSitemapUrl = extractSitemapUrl(robotsTxt);
+const formatUrls = (urls) => [...urls].join(", ") || "(見つかりません)";
 
-if (robotsSitemapUrl !== EXPECTED_INDEX_URL) {
-  console.error(
-    `robots.txt の Sitemap: 行が sitemap-index.xml の URL と一致しません。`
-  );
-  console.error(`  robots.txt: ${robotsSitemapUrl ?? "(見つかりません)"}`);
-  console.error(`  期待値: ${EXPECTED_INDEX_URL}`);
-  process.exit(1);
+const robotsSitemapUrls = extractSitemapUrls(robotsTxt);
+const distRobotsSitemapUrls = extractSitemapUrls(distRobotsTxt);
+
+for (const [name, urls] of [
+  ["robots.txt", robotsSitemapUrls],
+  [`${DIST_DIR}/robots.txt`, distRobotsSitemapUrls],
+]) {
+  if (!urls.has(EXPECTED_INDEX_URL)) {
+    console.error(
+      `${name} の Sitemap: 行が sitemap-index.xml の URL と一致しません。`
+    );
+    console.error(`  ${name}: ${formatUrls(urls)}`);
+    console.error(`  期待値: ${EXPECTED_INDEX_URL}`);
+    process.exit(1);
+  }
 }
 
-const distRobotsSitemapUrl = extractSitemapUrl(distRobotsTxt);
-
-if (distRobotsSitemapUrl !== EXPECTED_INDEX_URL) {
+// 順序と重複は問わず、参照先の一覧が同じであることを確かめる（#586）。
+if (
+  robotsSitemapUrls.size !== distRobotsSitemapUrls.size ||
+  [...robotsSitemapUrls].some((url) => !distRobotsSitemapUrls.has(url))
+) {
   console.error(
-    `${DIST_DIR}/robots.txt の Sitemap: 行が sitemap-index.xml の URL と一致しません。`
+    `public/robots.txt と ${DIST_DIR}/robots.txt の Sitemap: 行の参照先一覧が一致しません。`
   );
+  console.error(`  public/robots.txt: ${formatUrls(robotsSitemapUrls)}`);
   console.error(
-    `  ${DIST_DIR}/robots.txt: ${distRobotsSitemapUrl ?? "(見つかりません)"}`
+    `  ${DIST_DIR}/robots.txt: ${formatUrls(distRobotsSitemapUrls)}`
   );
-  console.error(`  期待値: ${EXPECTED_INDEX_URL}`);
   process.exit(1);
 }
 
