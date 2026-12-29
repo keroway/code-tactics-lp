@@ -139,9 +139,10 @@ const withBase = (p: string) => `${base}/${p}`.replace(/\/+/g, "/");
       wasPlaying = false;
     });
     video.addEventListener("play", function () {
+      // 停止後に遅れて届いた play 通知では手動停止を解除せず、再生中ともみなさない。
+      if (video.paused) return;
       userPaused = false;
-      // 停止後に遅れて届いた play 通知は再生中とみなさない。
-      if (!video.paused) wasPlaying = true;
+      wasPlaying = true;
     });
 
     const observer = new IntersectionObserver(
