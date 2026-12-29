@@ -1403,6 +1403,41 @@ test("属性の区切りがタブ・CR・LF なら成功する（#585）", async
   });
 });
 
+// XML コメント内に任意のバイト列を差し込む（他は正常な文書）。
+const withCommentBytes = (xml, bytes) =>
+  Buffer.concat([
+    Buffer.from(`${xml}\n<!--`),
+    Buffer.from(bytes),
+    Buffer.from("-->"),
+  ]);
+
+for (const [file, key, xml] of [
+  ["sitemap-0.xml", "sitemapXml", VALID_SITEMAP_XML],
+  ["sitemap-index.xml", "indexXml", VALID_INDEX_XML],
+]) {
+  test(`${file} に不正な UTF-8 バイトがあれば失敗する（#589）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, { [key]: withCommentBytes(xml, [0xff]) });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.ok(
+        result.stderr.includes(`${file} が正しい UTF-8 ではありません`),
+        result.stderr
+      );
+    });
+  });
+
+  test(`${file} の正規に符号化された U+FFFD は成功する（#589）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        [key]: withCommentBytes(xml, [0xef, 0xbf, 0xbd]),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 0, result.stderr);
+    });
+  });
+}
+
 test("すべて整合していれば成功する", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp);
