@@ -78,10 +78,12 @@ function findInvalidEntity(text) {
 function findAttributeError(tag, attrs) {
   const seen = new Set();
   // 属性名は XML の Name（ASCII 範囲）に限る（#385）。
-  const attrRe = /\s+([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y;
+  // 空白は XML の S（SP / TAB / CR / LF）だけ。`\s` は U+00A0 なども通す（#585）。
+  const attrRe =
+    /[ \t\r\n]+([A-Za-z_:][\w:.-]*)[ \t\r\n]*=[ \t\r\n]*(?:"([^"<]*)"|'([^'<]*)')/y;
   let pos = 0;
   while (pos < attrs.length) {
-    if (/^\s*$/.test(attrs.slice(pos))) break;
+    if (/^[ \t\r\n]*$/.test(attrs.slice(pos))) break;
     attrRe.lastIndex = pos;
     const m = attrRe.exec(attrs);
     if (!m) {
@@ -103,7 +105,9 @@ function findAttributeError(tag, attrs) {
 // 保って値ごと消費するので、値の中の `xmlns='…'` 表記は属性に数えない（#493）。
 function parseAttributes(attrs) {
   return [
-    ...attrs.matchAll(/\s+([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g),
+    ...attrs.matchAll(
+      /[ \t\r\n]+([A-Za-z_:][\w:.-]*)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)')/g
+    ),
   ].map(([, name, v1, v2]) => [name, v1 ?? v2]);
 }
 
