@@ -659,6 +659,39 @@ test("dist/robots.txt の Sitemap: 行が一致しなければ失敗する", asy
   });
 });
 
+const OBSOLETE_LINE = `Sitemap: ${SITE_URL}/obsolete.xml\n`;
+
+for (const [position, txt] of [
+  ["正常な行の後", `${VALID_ROBOTS_TXT}${OBSOLETE_LINE}`],
+  ["正常な行の前", `${OBSOLETE_LINE}${VALID_ROBOTS_TXT}`],
+]) {
+  for (const [file, key] of [
+    ["public/robots.txt", "robotsTxt"],
+    ["dist/robots.txt", "distRobotsTxt"],
+  ]) {
+    test(`${file} にだけ別の Sitemap: 行が${position}にあれば失敗する（#586）`, async () => {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, { [key]: txt });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Sitemap: 行の参照先一覧が一致しません/);
+        assert.match(result.stderr, /obsolete\.xml/);
+      });
+    });
+  }
+}
+
+test("両方の robots.txt の Sitemap: 行が順序違いの同じ一覧なら成功する（#586）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      robotsTxt: `${VALID_ROBOTS_TXT}${OBSOLETE_LINE}`,
+      distRobotsTxt: `${OBSOLETE_LINE}${VALID_ROBOTS_TXT}`,
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
 test("sitemap-0.xml のルート属性が重複していれば失敗する（#378）", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp, {
