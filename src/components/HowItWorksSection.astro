@@ -33,14 +33,18 @@ const logLines = [
       aria-label="ルールエディタの実画面。味方戦車 (player-tank) の行動ルールを優先順に並べた一覧：#1 敵が射程内かつ武器使用可なら攻撃、#2 敵を発見したら近づく、#3 常に停止"
       class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900/60"
     >
-      <figcaption
-        class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400"
-      >
-        <span class="size-2.5 rounded-full bg-rose-500/70" aria-hidden="true"
+      <figcaption class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400">
+        <span
+          class="size-2.5 rounded-full bg-rose-500/70"
+          aria-hidden="true"
         ></span>
-        <span class="size-2.5 rounded-full bg-amber-500/70" aria-hidden="true"
+        <span
+          class="size-2.5 rounded-full bg-amber-500/70"
+          aria-hidden="true"
         ></span>
-        <span class="size-2.5 rounded-full bg-emerald-500/70" aria-hidden="true"
+        <span
+          class="size-2.5 rounded-full bg-emerald-500/70"
+          aria-hidden="true"
         ></span>
         <span class="ml-2">rule editor — player-tank</span>
       </figcaption>
@@ -58,16 +62,19 @@ const logLines = [
         aria-label="戦闘ログの実画面。各 tick でどのルールが評価され発動したかの時系列記録"
         class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900/60"
       >
-        <figcaption
-          class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400"
-        >
-          <span class="size-2.5 rounded-full bg-rose-500/70" aria-hidden="true"
+        <figcaption class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400">
+          <span
+            class="size-2.5 rounded-full bg-rose-500/70"
+            aria-hidden="true"
           ></span>
-          <span class="size-2.5 rounded-full bg-amber-500/70" aria-hidden="true"
+          <span
+            class="size-2.5 rounded-full bg-amber-500/70"
+            aria-hidden="true"
           ></span>
           <span
             class="size-2.5 rounded-full bg-emerald-500/70"
-            aria-hidden="true"></span>
+            aria-hidden="true"
+          ></span>
           <span class="ml-2">battle log</span>
         </figcaption>
         <Image
@@ -85,7 +92,9 @@ const logLines = [
         data-paused="true"
         class="overflow-hidden rounded-lg border border-slate-800 bg-slate-950/80 p-3 font-mono text-xs text-slate-400"
       >
-        {logLines.map((text) => <p>{`> ${text}`}</p>)}
+        {logLines.map((text) => (
+          <p>{`> ${text}`}</p>
+        ))}
         <span class="log-stream-cursor">_</span>
       </div>
       <!-- 演出の停止/再生。JS が演出を有効化したときだけ表示する (hidden が既定)。 -->
@@ -104,14 +113,18 @@ const logLines = [
       aria-label="プログラムエディタの実画面。行動ルール UI で組んだ内容をテキストの簡易プログラム言語に変換した表示：attack-when-ready、approach-detected-enemy、stop-otherwise の 3 ルール"
       class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900/60"
     >
-      <figcaption
-        class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400"
-      >
-        <span class="size-2.5 rounded-full bg-rose-500/70" aria-hidden="true"
+      <figcaption class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400">
+        <span
+          class="size-2.5 rounded-full bg-rose-500/70"
+          aria-hidden="true"
         ></span>
-        <span class="size-2.5 rounded-full bg-amber-500/70" aria-hidden="true"
+        <span
+          class="size-2.5 rounded-full bg-amber-500/70"
+          aria-hidden="true"
         ></span>
-        <span class="size-2.5 rounded-full bg-emerald-500/70" aria-hidden="true"
+        <span
+          class="size-2.5 rounded-full bg-emerald-500/70"
+          aria-hidden="true"
         ></span>
         <span class="ml-2">program — player-tank.ct</span>
       </figcaption>
@@ -128,14 +141,18 @@ const logLines = [
       aria-label="複数ユニット戦の実画面。2 対 2 の編成で味方 2 体・敵 2 体がそれぞれ射程円を表示しながら対峙している"
       class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900/60 lg:col-span-2"
     >
-      <figcaption
-        class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400"
-      >
-        <span class="size-2.5 rounded-full bg-rose-500/70" aria-hidden="true"
+      <figcaption class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 font-mono text-xs text-slate-400">
+        <span
+          class="size-2.5 rounded-full bg-rose-500/70"
+          aria-hidden="true"
         ></span>
-        <span class="size-2.5 rounded-full bg-amber-500/70" aria-hidden="true"
+        <span
+          class="size-2.5 rounded-full bg-amber-500/70"
+          aria-hidden="true"
         ></span>
-        <span class="size-2.5 rounded-full bg-emerald-500/70" aria-hidden="true"
+        <span
+          class="size-2.5 rounded-full bg-emerald-500/70"
+          aria-hidden="true"
         ></span>
         <span class="ml-2">2on2 — multi-unit battle</span>
       </figcaption>

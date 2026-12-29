@@ -41,10 +41,7 @@ Current classes/state (verbatim; do not rewrite):
 `src/components/SiteFooter.astro` (inner `<div>`):
 
 ```astro
-<div
-  class="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between"
->
-</div>
+<div class="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between"></div>
 ```
 
 `src/components/ProgramSection.astro`:

@@ -236,9 +236,10 @@ test("script 未実行の HTML でも擬似ログ欄に全行が出力される 
   const source = readFileSync(HOW_IT_WORKS_SECTION, "utf8");
   const box = source.match(/<div\s+id="log-stream"[^>]*>([\s\S]*?)<\/div>/);
   assert.ok(box, "#log-stream が見つからない");
+  // 整形で `<p>` が括弧付きの複数行になっても同じ出力なので、両方を許容する (#580)
   assert.match(
     box[1],
-    /\{logLines\.map\(\(text\) => <p>\{`> \$\{text\}`\}<\/p>\)\}/
+    /\{logLines\.map\(\(text\) =>\s*\(?\s*<p>\{`> \$\{text\}`\}<\/p>\s*\)?\s*\)\}/
   );
   assert.equal(loadStaticLines().length, 8);
 });

@@ -40,7 +40,9 @@ const withBase = (p: string) => `${base}/${p}`.replace(/\/+/g, "/");
 >
   <p class="eyebrow">programmable auto-battle</p>
   <h1 id="hero-heading" class="text-4xl font-bold tracking-tight sm:text-6xl">
-    自分で組んだ AI で、<br />部隊を戦わせる。
+    自分で組んだ AI で、
+    <br />
+    部隊を戦わせる。
   </h1>
   <p class="max-w-2xl text-lg text-slate-300">
     複数ユニットの AI を行動ルール UI
@@ -51,62 +53,60 @@ const withBase = (p: string) => `${base}/${p}`.replace(/\/+/g, "/");
       href={withUtm(PLAY_URL, "hero")}
       class="btn-primary"
       aria-label={externalLinkLabel("今すぐプレイ")}
-      {...EXTERNAL_LINK_ATTRS}>今すぐプレイ</a
+      {...EXTERNAL_LINK_ATTRS}
     >
-    {
-      REPO_IS_PUBLIC ? (
-        <a
-          href={REPO_URL}
-          class="btn-ghost"
-          aria-label={externalLinkLabel("GitHub を見る")}
-          {...EXTERNAL_LINK_ATTRS}
-        >
-          GitHub を見る
-        </a>
-      ) : (
-        <span class="btn-ghost-disabled" aria-disabled="true">
-          GitHub（準備中）
-        </span>
-      )
-    }
+      今すぐプレイ
+    </a>
+    {REPO_IS_PUBLIC ? (
+      <a
+        href={REPO_URL}
+        class="btn-ghost"
+        aria-label={externalLinkLabel("GitHub を見る")}
+        {...EXTERNAL_LINK_ATTRS}
+      >
+        GitHub を見る
+      </a>
+    ) : (
+      <span class="btn-ghost-disabled" aria-disabled="true">
+        GitHub（準備中）
+      </span>
+    )}
   </div>
 
-  {
-    hasHeroVideo ? (
-      <figure
-        aria-label="code-tactics のプレイ動画。ルールエディタで設定した AI に従い、複数の戦車が自動で接近・戦闘する様子"
-        class="mt-4 w-full overflow-hidden rounded-xl border border-slate-800 shadow-2xl"
+  {hasHeroVideo ? (
+    <figure
+      aria-label="code-tactics のプレイ動画。ルールエディタで設定した AI に従い、複数の戦車が自動で接近・戦闘する様子"
+      class="mt-4 w-full overflow-hidden rounded-xl border border-slate-800 shadow-2xl"
+    >
+      <video
+        class="w-full"
+        poster={withBase("hero-poster.jpg")}
+        width="1280"
+        height="800"
+        muted
+        loop
+        playsinline
+        controls
+        preload="none"
+        data-motion-optional
       >
-        <video
-          class="w-full"
-          poster={withBase("hero-poster.jpg")}
-          width="1280"
-          height="800"
-          muted
-          loop
-          playsinline
-          controls
-          preload="none"
-          data-motion-optional
-        >
-          <source src={withBase("hero-battle.webm")} type="video/webm" />
-          <source src={withBase("hero-battle.mp4")} type="video/mp4" />
-        </video>
-      </figure>
-    ) : (
-      <figure
-        aria-label="code-tactics のゲーム画面。中央キャンバスで 2 体の戦車が接近し、右パネルに行動ルールエディタ、下にリアルタイム戦闘ログ"
-        class="mt-4 w-full overflow-hidden rounded-xl border border-slate-800 shadow-2xl"
-      >
-        <Image
-          src={gameScreenshot}
-          alt="code-tactics のゲーム全体画面。右パネルの行動ルールエディタで AI ルールを設定し、中央キャンバスで 2 体の戦車（青・赤）が互いの射程に接近した場面"
-          class="w-full"
-          loading="eager"
-        />
-      </figure>
-    )
-  }
+        <source src={withBase("hero-battle.webm")} type="video/webm" />
+        <source src={withBase("hero-battle.mp4")} type="video/mp4" />
+      </video>
+    </figure>
+  ) : (
+    <figure
+      aria-label="code-tactics のゲーム画面。中央キャンバスで 2 体の戦車が接近し、右パネルに行動ルールエディタ、下にリアルタイム戦闘ログ"
+      class="mt-4 w-full overflow-hidden rounded-xl border border-slate-800 shadow-2xl"
+    >
+      <Image
+        src={gameScreenshot}
+        alt="code-tactics のゲーム全体画面。右パネルの行動ルールエディタで AI ルールを設定し、中央キャンバスで 2 体の戦車（青・赤）が互いの射程に接近した場面"
+        class="w-full"
+        loading="eager"
+      />
+    </figure>
+  )}
 </section>
 
 <script is:inline>

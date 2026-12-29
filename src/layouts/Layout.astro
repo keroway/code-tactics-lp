@@ -70,13 +70,9 @@ const jsonLd = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {
-      /* モバイルのブラウザ UI 色。favicon (#8) の背景色と揃え、accent(emerald) の土台となる暗色にする */
-    }
+    {/* モバイルのブラウザ UI 色。favicon (#8) の背景色と揃え、accent(emerald) の土台となる暗色にする */}
     <meta name="theme-color" content="#0b1222" />
-    {
-      /* ダーク専用サイト。UA にダークを宣言し、ネイティブ UI(スクロールバー等)の暗色化と初期描画の白フラッシュ防止 */
-    }
+    {/* ダーク専用サイト。UA にダークを宣言し、ネイティブ UI(スクロールバー等)の暗色化と初期描画の白フラッシュ防止 */}
     <meta name="color-scheme" content="dark" />
     {noindex && <meta name="robots" content="noindex" />}
     <title>{title}</title>
@@ -95,9 +91,7 @@ const jsonLd = {
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="code-tactics" />
-    {
-      /* og:locale はサイトの言語/地域を SNS クローラへ明示する。LP は日本語のみ。 */
-    }
+    {/* og:locale はサイトの言語/地域を SNS クローラへ明示する。LP は日本語のみ。 */}
     <meta property="og:locale" content="ja_JP" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -119,30 +113,24 @@ const jsonLd = {
     }
     <meta name="twitter:card" content="summary_large_image" />
 
-    {
-      gameJsonLd && (
-        <script
-          is:inline
-          type="application/ld+json"
-          set:html={JSON.stringify(jsonLd)}
-        />
-      )
-    }
-    {
-      import.meta.env.PROD && cfBeaconToken && (
-        <script
-          is:inline
-          defer
-          src="https://static.cloudflareinsights.com/beacon.min.js"
-          data-cf-beacon={JSON.stringify({ token: cfBeaconToken })}
-        />
-      )
-    }
+    {gameJsonLd && (
+      <script
+        is:inline
+        type="application/ld+json"
+        set:html={JSON.stringify(jsonLd)}
+      />
+    )}
+    {import.meta.env.PROD && cfBeaconToken && (
+      <script
+        is:inline
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: cfBeaconToken })}
+      />
+    )}
   </head>
   <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
-    {
-      /* 本文へスキップ。通常は視覚的に隠し、キーボードフォーカス時のみ表示する */
-    }
+    {/* 本文へスキップ。通常は視覚的に隠し、キーボードフォーカス時のみ表示する */}
     <a
       href="#main"
       class="sr-only rounded-md bg-emerald-500 font-semibold text-slate-950 focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
