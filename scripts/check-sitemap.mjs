@@ -208,6 +208,14 @@ function findXmlSyntaxError(xml) {
           // 文字参照・定義済み実体は復号してから比較する（#494）。
           const uri = decodeXmlText(rawUri);
           const prefix = attrName.slice(6);
+          // 接頭辞はコロンを含まない名前（NCName、ASCII 範囲）で、接頭辞付き宣言の
+          // URI は空にできない（解除できるのは既定名前空間だけ）。未使用でも拒否する（#590）。
+          if (!/^[A-Za-z_][\w.-]*$/.test(prefix)) {
+            return `namespace 接頭辞が不正です: ${attrName}`;
+          }
+          if (uri === "") {
+            return `接頭辞付きの namespace 宣言 ${attrName} は空 URI にできません`;
+          }
           // 予約接頭辞の束縛（Namespaces in XML 1.0 §3）。xmlns 接頭辞は宣言不可、
           // xml 接頭辞は XML_NS 以外に束縛不可、XML_NS を他の接頭辞に束縛するのも不可、
           // XMLNS_NS は束縛不可（#408）。
