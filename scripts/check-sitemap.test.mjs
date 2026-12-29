@@ -1087,6 +1087,38 @@ for (const [label, extra, pattern] of [
   });
 }
 
+for (const [label, extra, pattern] of [
+  ["空 URI の接頭辞付き宣言", 'xmlns:x=""', /空 URI にできません/],
+  ["数字だけの接頭辞", 'xmlns:1="urn:example"', /接頭辞が不正です/],
+  ["空の接頭辞", 'xmlns:="urn:example"', /接頭辞が不正です/],
+  ["コロンを含む接頭辞", 'xmlns:a:b="urn:example"', /接頭辞が不正です/],
+]) {
+  test(`${label}は未使用でも失敗する（#590）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace("<urlset ", `<urlset ${extra} `),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /正しい XML ではありません/);
+      assert.match(result.stderr, pattern);
+    });
+  });
+}
+
+test("正常な接頭辞宣言と既定名前空間の解除は許容する（#590）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      sitemapXml: VALID_SITEMAP_XML.replace(
+        "<urlset ",
+        '<urlset xmlns:x="urn:example" '
+      ).replace("</urlset>", '<x:extra xmlns=""/></urlset>'),
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
 test("異なる namespace の同名属性・xml 接頭辞の正規束縛は許容する（#408）", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp, {
