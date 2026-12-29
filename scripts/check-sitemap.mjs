@@ -411,13 +411,26 @@ function extractLocs(xml, root, parent) {
   return { locs, error };
 }
 
-let indexXml;
-let sitemapXml;
+// 不正な UTF-8 を U+FFFD に置換せず失敗させる（#589）。文字列読み込みでは
+// 正規の U+FFFD と区別できなくなる。BOM は除かない（宣言位置の検査が扱う）。
+function decodeUtf8(name, bytes) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      bytes
+    );
+  } catch {
+    console.error(`${name} が正しい UTF-8 ではありません。`);
+    process.exit(1);
+  }
+}
+
+let indexBytes;
+let sitemapBytes;
 let robotsTxt;
 let distRobotsTxt;
 
 try {
-  indexXml = await readFile(`${DIST_DIR}/sitemap-index.xml`, "utf8");
+  indexBytes = await readFile(`${DIST_DIR}/sitemap-index.xml`);
 } catch {
   console.error(
     `${DIST_DIR}/sitemap-index.xml が見つかりません。先に \`pnpm run build\` を実行してください。`
@@ -426,7 +439,7 @@ try {
 }
 
 try {
-  sitemapXml = await readFile(`${DIST_DIR}/sitemap-0.xml`, "utf8");
+  sitemapBytes = await readFile(`${DIST_DIR}/sitemap-0.xml`);
 } catch {
   console.error(`${DIST_DIR}/sitemap-0.xml が見つかりません。`);
   process.exit(1);
@@ -447,6 +460,9 @@ try {
   );
   process.exit(1);
 }
+
+const indexXml = decodeUtf8("sitemap-index.xml", indexBytes);
+const sitemapXml = decodeUtf8("sitemap-0.xml", sitemapBytes);
 
 for (const [name, xml] of [
   ["sitemap-index.xml", indexXml],
