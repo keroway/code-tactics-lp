@@ -1031,6 +1031,41 @@ for (const [name, label, content, ok] of [
   ],
   [
     "hero-battle.webm",
+    "全ビット 1 に近い 8 バイトの有限長でファイルを超える",
+    Buffer.concat([
+      ebml(EBML_ID),
+      Buffer.from([...SEGMENT_ID, 0x01, 255, 255, 255, 255, 255, 255, 0xfe]),
+      ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY)),
+    ]),
+    false,
+  ],
+  [
+    "hero-battle.webm",
+    "長さ不明の Cluster の次の Cluster にだけフレームがある",
+    Buffer.concat([
+      ebml(EBML_ID),
+      Buffer.from([...SEGMENT_ID, 0xff, ...CLUSTER_ID, 0xff]),
+      ebml([0xe7], [0x00]),
+      ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY)),
+    ]),
+    true,
+  ],
+  ...[
+    // [lacing の種類, フラグ以降, フレームがあるか]
+    ["固定長", [0x84, 0x01, 0xff, 0xff], true],
+    ["固定長の個数情報だけ", [0x84, 0x01], false],
+    ["Xiph", [0x82, 0x01, 0x01, 0xff, 0xff], true],
+    ["Xiph のサイズ情報だけ", [0x82, 0x01, 0x01], false],
+    ["EBML", [0x86, 0x02, 0x81, 0xbf, 0xff, 0xff, 0xff], true],
+    ["EBML のサイズ情報だけ", [0x86, 0x01, 0x81], false],
+  ].map(([label, rest, ok]) => [
+    "hero-battle.webm",
+    `${label}の lacing`,
+    webm(ebml(CLUSTER_ID, ebml([0xa3], [0x81, 0x00, 0x00, ...rest]))),
+    ok,
+  ]),
+  [
+    "hero-battle.webm",
     "Segment と Cluster が長さ不明",
     Buffer.concat([
       ebml(EBML_ID),
