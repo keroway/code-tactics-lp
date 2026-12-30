@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { stripInertHtml } from "./lib/strip-inert-html.mjs";
+import { hasMp4MediaData, hasWebmMediaData } from "./lib/video-body.mjs";
 import { walkHtml } from "./lib/walk-html.mjs";
 
 /**
@@ -357,7 +358,12 @@ if (indexHtml === undefined) {
 }
 
 // 非空でも中身が別物なら再生・表示できないので、形式ごとの先頭識別子を確認する(#506)。
-// 検査するのは先頭だけで、ファイル全体の妥当性(途中の破損など)は見ない。
+// 動画は本体の有無もコンテナ構造で確認する(#598)。コーデックの中身の破損は見ない。
+const MEDIA_DATA_CHECKS = {
+  "hero-battle.webm": hasWebmMediaData,
+  "hero-battle.mp4": hasMp4MediaData,
+};
+
 const ASSET_SIGNATURES = {
   "hero-poster.jpg": { offset: 0, bytes: [0xff, 0xd8, 0xff] }, // JPEG SOI
   "hero-battle.webm": { offset: 0, bytes: [0x1a, 0x45, 0xdf, 0xa3] }, // EBML
@@ -381,6 +387,8 @@ async function findMissingAsset(names) {
       if (data === null) return `${DIST_DIR}/${name} を読み込めません`;
       if (!hasSignature(data, ASSET_SIGNATURES[name]))
         return `${DIST_DIR}/${name} の形式が不正です（先頭の識別子が一致しません）`;
+      if (MEDIA_DATA_CHECKS[name]?.(data) === false)
+        return `${DIST_DIR}/${name} に動画データがありません（本体の欠落・途中切れ）`;
     } catch {
       return `${DIST_DIR}/${name} が存在しません`;
     }

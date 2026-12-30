@@ -24,15 +24,47 @@ function writeDistHtml(tmp, name, content) {
 
 const HERO_ASSETS = ["hero-poster.jpg", "hero-battle.webm", "hero-battle.mp4"];
 
-// 各形式の先頭識別子を持つ最小データ(#506)。poster は縦横比の照合用に
+// EBML 要素(長さは 1 バイトの可変長整数で表せる範囲)。
+const ebml = (id, ...body) => {
+  const data = Buffer.concat(body.map((b) => Buffer.from(b)));
+  return Buffer.concat([
+    Buffer.from(id),
+    Buffer.from([0x80 | data.length]),
+    data,
+  ]);
+};
+const EBML_ID = [0x1a, 0x45, 0xdf, 0xa3];
+const SEGMENT_ID = [0x18, 0x53, 0x80, 0x67];
+const CLUSTER_ID = [0x1f, 0x43, 0xb6, 0x75];
+// トラック 1・時刻 0・フラグの後ろに 1 バイトのフレーム。
+const BLOCK_BODY = [0x81, 0x00, 0x00, 0x80, 0xff];
+const webm = (...segmentChildren) =>
+  Buffer.concat([ebml(EBML_ID), ebml(SEGMENT_ID, ...segmentChildren)]);
+const box = (type, body = "") => {
+  const data = Buffer.from(body, "latin1");
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(8 + data.length);
+  header.write(type, 4, "latin1");
+  return Buffer.concat([header, data]);
+};
+const FTYP = box("ftyp", "isom\0\0\0\0isommp41");
+
+// 各形式の正常な最小データ(#506, #598)。poster は縦横比の照合用に
 // SOF0 セグメント(高さ 800・幅 1280)まで持つ(#516)。
 const ASSET_HEADERS = {
   "hero-poster.jpg": Buffer.from([
     0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x03, 0x20, 0x05, 0x00, 0x01,
     0x01, 0x11, 0x00,
   ]),
-  "hero-battle.webm": Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
-  "hero-battle.mp4": Buffer.from("\0\0\0\x18ftyp", "latin1"),
+  "hero-battle.webm": webm(ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY))),
+  "hero-battle.mp4": Buffer.concat([FTYP, box("mdat", "x")]),
+};
+
+// 識別子を 1 バイト欠いたデータ。
+const TRUNCATED_SIGNATURES = {
+  "hero-poster.jpg": Buffer.from([0xff, 0xd8]),
+  "hero-battle.webm": Buffer.from(EBML_ID.slice(0, -1)),
+  "hero-battle.mp4": Buffer.from("\0\0\0\x18fty", "latin1"),
 };
 
 function writeHeroAssets(tmp, names = HERO_ASSETS) {
@@ -929,11 +961,7 @@ for (const name of HERO_ASSETS) {
 
   for (const [label, content] of [
     ["1文字のテキスト", "x"],
-    [
-      "途中で切れた識別子",
-      // poster の識別子は 3 バイト。mp4 は末尾が "ftyp" なので 1 バイト削れば欠ける。
-      ASSET_HEADERS[name].subarray(0, name === "hero-poster.jpg" ? 2 : -1),
-    ],
+    ["途中で切れた識別子", TRUNCATED_SIGNATURES[name]],
     [
       "別形式の識別子",
       ASSET_HEADERS[HERO_ASSETS.find((other) => other !== name)],
@@ -953,6 +981,79 @@ for (const name of HERO_ASSETS) {
       });
     });
   }
+}
+
+for (const [name, label, content, ok] of [
+  ["hero-battle.webm", "識別子の 4 バイトだけ", Buffer.from(EBML_ID), false],
+  [
+    "hero-battle.mp4",
+    "ftyp の先頭 8 バイトだけ",
+    Buffer.from("\0\0\0\x18ftyp", "latin1"),
+    false,
+  ],
+  ["hero-battle.mp4", "ftyp だけで mdat が無い", FTYP, false],
+  ["hero-battle.mp4", "mdat が空", Buffer.concat([FTYP, box("mdat")]), false],
+  [
+    "hero-battle.mp4",
+    "mdat が途中で切れている",
+    Buffer.concat([FTYP, box("mdat", "xx").subarray(0, -1)]),
+    false,
+  ],
+  ["hero-battle.webm", "Segment に Cluster が無い", webm(), false],
+  ["hero-battle.webm", "Cluster が空", webm(ebml(CLUSTER_ID)), false],
+  [
+    "hero-battle.webm",
+    "Block にフレームが無い",
+    webm(ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY.slice(0, -1)))),
+    false,
+  ],
+  [
+    "hero-battle.webm",
+    "途中で切れている",
+    ASSET_HEADERS["hero-battle.webm"].subarray(0, -1),
+    false,
+  ],
+  [
+    "hero-battle.webm",
+    "BlockGroup 内の Block にフレームがある",
+    webm(ebml(CLUSTER_ID, ebml([0xa0], ebml([0xa1], BLOCK_BODY)))),
+    true,
+  ],
+  [
+    "hero-battle.webm",
+    "8 バイト長の要素を含む",
+    webm(
+      // FFmpeg は長さを 8 バイトで書く。長さ 3 の Void(0xEC)。
+      Buffer.from([0xec, 0x01, 0, 0, 0, 0, 0, 0, 0x03, 0, 0, 0]),
+      ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY))
+    ),
+    true,
+  ],
+  [
+    "hero-battle.webm",
+    "Segment と Cluster が長さ不明",
+    Buffer.concat([
+      ebml(EBML_ID),
+      Buffer.from([...SEGMENT_ID, 0xff, ...CLUSTER_ID, 0xff]),
+      ebml([0xa3], BLOCK_BODY),
+    ]),
+    true,
+  ],
+]) {
+  test(`dist/${name} が${label}なら${ok ? "成功" : "失敗"}する（#598）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(tmp, "index.html", FULL_VIDEO_HTML);
+      writeHeroAssets(tmp);
+      writeDistHtml(tmp, name, content);
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, ok ? 0 : 1, result.stderr);
+      if (!ok)
+        assert.match(
+          result.stderr,
+          new RegExp(`dist/${name} に動画データがありません`)
+        );
+    });
+  });
 }
 
 for (const [label, wrap] of [
