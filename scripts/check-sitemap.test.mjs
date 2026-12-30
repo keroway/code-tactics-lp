@@ -1435,6 +1435,62 @@ test("属性の区切りがタブ・CR・LF なら成功する（#585）", async
   });
 });
 
+// 属性の外の構文上の空白も XML の S だけ（#591）。
+for (const [label, from, to, ok] of [
+  ["終了タグの閉じ山括弧の前", "</urlset>", "</urlset?>", "</urlset \t\r\n>"],
+  ["ルート終了タグの直後", "</urlset>", "</urlset>?", "</urlset> \t\r\n"],
+  ["ルート開始タグの直前", "<urlset", "?<urlset", " \t\r\n<urlset"],
+  ["XML 宣言の区切り", "<?xml ", "<?xml?", "<?xml \t\r\n"],
+]) {
+  for (const [char, separator] of [
+    ["U+00A0", "\u00a0"],
+    ["U+3000", "\u3000"],
+  ]) {
+    test(`${label}が ${char} なら失敗する（#591）`, async () => {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, {
+          sitemapXml: VALID_SITEMAP_XML.replace(
+            from,
+            to.replace(/\?(?!xml)/, separator)
+          ),
+        });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 1);
+        assert.match(
+          result.stderr,
+          /sitemap-0\.xml が正しい XML ではありません/
+        );
+      });
+    });
+  }
+
+  test(`${label}が XML の空白なら成功する（#591）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace(from, ok),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 0, result.stderr);
+    });
+  });
+}
+
+for (const [label, sitemapXml] of [
+  ["XML 宣言あり", `\ufeff${VALID_SITEMAP_XML}`],
+  [
+    "XML 宣言なし",
+    `\ufeff${VALID_SITEMAP_XML.replace(/^<\?xml[^>]*\?>\n/, "")}`,
+  ],
+]) {
+  test(`文書先頭の BOM は成功する・${label}（#591）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, { sitemapXml });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 0, result.stderr);
+    });
+  });
+}
+
 // XML コメント内に任意のバイト列を差し込む（他は正常な文書）。
 const withCommentBytes = (xml, bytes) =>
   Buffer.concat([

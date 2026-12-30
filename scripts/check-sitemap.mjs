@@ -113,8 +113,11 @@ function parseAttributes(attrs) {
 
 // XML 宣言の本体（`<?` と `?>` の間）。version 必須、encoding・standalone は
 // この順の任意指定で、standalone は yes / no のみ（XML 1.0 §2.8）。
+// 空白は XML の S（SP / TAB / CR / LF）だけ（#591）。
 const XML_DECL_RE =
-  /^xml\s+version\s*=\s*(?:"1\.[0-9]+"|'1\.[0-9]+')(?:\s+encoding\s*=\s*(?:"[A-Za-z][A-Za-z0-9._-]*"|'[A-Za-z][A-Za-z0-9._-]*'))?(?:\s+standalone\s*=\s*(?:"(?:yes|no)"|'(?:yes|no)'))?\s*$/;
+  /^xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"[A-Za-z][A-Za-z0-9._-]*"|'[A-Za-z][A-Za-z0-9._-]*'))?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\r\n]*$/;
+// XML の S 以外の文字。`\S` は U+00A0 などを空白扱いにして見逃す（#591）。
+const NON_XML_SPACE_RE = /[^ \t\r\n]/;
 
 // 開始/終了タグの対応と単一ルートを検査する（#368）。loc の抽出は正規表現なので、
 // 閉じタグ欠落などの不正な文書を URL 比較だけで成功にしないための前段ゲート。
@@ -154,7 +157,7 @@ function findXmlSyntaxError(xml) {
   for (const piMatch of noComments.matchAll(MARKUP_RE)) {
     if (!piMatch[0].startsWith("<?")) continue;
     const m = { 1: piMatch[0].slice(2, -2), index: piMatch.index };
-    const pi = /^([A-Za-z_:][\w:.-]*)(?:\s[\s\S]*)?$/.exec(m[1]);
+    const pi = /^([A-Za-z_:][\w:.-]*)(?:[ \t\r\n][\s\S]*)?$/.exec(m[1]);
     if (!pi)
       return `処理命令が XML 文法に従っていません: <?${m[1].slice(0, 20)}?>`;
     if (
@@ -170,9 +173,10 @@ function findXmlSyntaxError(xml) {
   }
   // CDATA は要素内のテキストとしては有効だが、ルート外では文字列扱いにする
   // ため、削除せず非空白のプレースホルダに置き換える（#385）。
-  const body = noComments.replace(MARKUP_RE, (m) =>
-    m.startsWith("<?") ? "" : "x"
-  );
+  // 文書先頭の BOM は構文の外なので、ここで除く。途中の U+FEFF は残して拒否する。
+  const body = noComments
+    .slice(declStart)
+    .replace(MARKUP_RE, (m) => (m.startsWith("<?") ? "" : "x"));
   const tagRe =
     /<(\/?)([A-Za-z_][\w:.-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
   const stack = [];
@@ -181,7 +185,8 @@ function findXmlSyntaxError(xml) {
   let rest = "";
   let last = 0;
   // ルート要素の外（スタックが空）にある空白以外の文字列を拒否する（#374）。
-  const outsideText = (text) => stack.length === 0 && /\S/.test(text);
+  const outsideText = (text) =>
+    stack.length === 0 && NON_XML_SPACE_RE.test(text);
   for (const m of body.matchAll(tagRe)) {
     const gap = body.slice(last, m.index);
     if (outsideText(gap)) return "ルート要素の外に文字列があります";
@@ -190,7 +195,7 @@ function findXmlSyntaxError(xml) {
     const [, closing, name, attrs, selfClosing] = m;
     if (closing) {
       // 終了タグは名前の後ろに空白以外・自己終了スラッシュを持てない（#383）。
-      if (/\S/.test(attrs) || selfClosing) {
+      if (NON_XML_SPACE_RE.test(attrs) || selfClosing) {
         return `閉じタグ </${name}> の名前の後ろに不正な文字列があります`;
       }
       const open = stack.pop();
