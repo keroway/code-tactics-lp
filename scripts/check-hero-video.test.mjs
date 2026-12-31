@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 import { runScript, withTmpDir } from "./lib/spawn-script.mjs";
 
 const SCRIPT = join(
@@ -49,13 +50,15 @@ const box = (type, body = "") => {
 };
 const FTYP = box("ftyp", "isom\0\0\0\0isommp41");
 
-// 各形式の正常な最小データ(#506, #598)。poster は縦横比の照合用に
-// SOF0 セグメント(高さ 800・幅 1280)まで持つ(#516)。
+// 各形式の正常な最小データ(#506, #598)。poster は画素までデコードするので
+// 実際の JPEG を生成し、縦横比の照合用に 1280x800 にする(#516, #601)。
+const POSTER_JPEG = await sharp({
+  create: { width: 1280, height: 800, channels: 3, background: "#000" },
+})
+  .jpeg()
+  .toBuffer();
 const ASSET_HEADERS = {
-  "hero-poster.jpg": Buffer.from([
-    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x03, 0x20, 0x05, 0x00, 0x01,
-    0x01, 0x11, 0x00,
-  ]),
+  "hero-poster.jpg": POSTER_JPEG,
   "hero-battle.webm": webm(ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY))),
   "hero-battle.mp4": Buffer.concat([FTYP, box("mdat", "x")]),
 };
@@ -868,6 +871,25 @@ test("poster の画素寸法が読めなければ失敗する（#516）", async 
     assert.match(result.stderr, /画素寸法を読み取れません/);
   });
 });
+
+for (const [label, content] of [
+  [
+    "SOF までの 15 バイトしかない",
+    Buffer.from("ffd8ffc0000b080320050001011100", "hex"),
+  ],
+  ["画像データが途中で切れている", POSTER_JPEG.subarray(0, -100)],
+]) {
+  test(`poster の ${label}場合は失敗する（#601）`, async () => {
+    await withTmpDir("check-hero-video-", async (tmp) => {
+      writeDistHtml(tmp, "index.html", FULL_VIDEO_HTML);
+      writeHeroAssets(tmp);
+      writeDistHtml(tmp, "hero-poster.jpg", content);
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1, result.stdout);
+      assert.match(result.stderr, /hero-poster\.jpg をデコードできず/);
+    });
+  });
+}
 
 const V = FULL_VIDEO_HTML.trim();
 const HIDDEN_V = V.replace("<video ", "<video hidden ");
