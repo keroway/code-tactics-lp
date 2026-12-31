@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import sharp from "sharp";
 import { stripInertHtml } from "./lib/strip-inert-html.mjs";
 import { hasMp4MediaData, hasWebmMediaData } from "./lib/video-body.mjs";
 import { walkHtml } from "./lib/walk-html.mjs";
@@ -396,40 +397,23 @@ async function findMissingAsset(names) {
   return null;
 }
 
-// JPEG の SOF セグメントから画素寸法を読む。見つからなければ null。
-function readJpegSize(data) {
-  let offset = 2;
-  while (offset + 9 <= data.length && data[offset] === 0xff) {
-    const marker = data[offset + 1];
-    if (marker === 0xff) {
-      offset++; // 埋め草の 0xff
-      continue;
-    }
-    // SOF0〜SOF15。C4(DHT)・C8(予約)・CC(DAC)は寸法を持たない。
-    const length = data.readUInt16BE(offset + 2);
-    if (
-      marker >= 0xc0 &&
-      marker <= 0xcf &&
-      ![0xc4, 0xc8, 0xcc].includes(marker)
-    ) {
-      // 寸法を含まない長さや、ファイル末尾で切れたセグメントは信用しない。
-      if (length < 8 || offset + 2 + length > data.length) return null;
-      return {
-        height: data.readUInt16BE(offset + 5),
-        width: data.readUInt16BE(offset + 7),
-      };
-    }
-    offset += 2 + length;
+// ヘッダの寸法だけでは画像データの欠落を見逃すので、画素まで展開して寸法を得る(#601)。
+// 展開できなければ null。途中で切れた JPEG は sharp の既定(failOn: "warning")で失敗する。
+async function decodeImageSize(path) {
+  try {
+    const { info } = await sharp(await readFile(path))
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return info;
+  } catch {
+    return null;
   }
-  return null;
 }
 
-async function findAspectIssue() {
-  const poster = readJpegSize(
-    await readFile(join(DIST_DIR, "hero-poster.jpg"))
-  );
-  if (!poster?.width || !poster.height)
-    return `${DIST_DIR}/hero-poster.jpg の画素寸法を読み取れません`;
+async function findPosterIssue() {
+  const poster = await decodeImageSize(join(DIST_DIR, "hero-poster.jpg"));
+  if (!poster)
+    return `${DIST_DIR}/hero-poster.jpg をデコードできず画素寸法を読み取れません（画像データの欠落・破損）`;
   if (
     declaredSize.width * BigInt(poster.height) !==
     declaredSize.height * BigInt(poster.width)
@@ -441,7 +425,7 @@ async function findAspectIssue() {
 const issue =
   findHeroVideoIssue(indexHtml) ??
   (await findMissingAsset(HERO_ASSETS)) ??
-  (await findAspectIssue());
+  (await findPosterIssue());
 
 if (issue) {
   console.error(`Hero 動画セクションの検査に失敗しました: ${issue}`);
