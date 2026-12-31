@@ -78,7 +78,9 @@ overrides:
   "@emnapi/runtime": ">=1.11.3 <2"
   # osv-scanner 検出分（2026-12-07、#468）。いずれも @lhci/cli > lighthouse 経由（devDependency）。
   # GHSA-37g9-w4hg-h9qr (ws <8.23.0)。
-  ws: ">=8.23.0 <9"
+  # 2026-12-31: High 4 件 (vuln <8.23.4) に対応し下限を引き上げ (#603)。
+  # GHSA-25qv-j4h4-x525 / GHSA-8862-65x6-997w / GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr
+  ws: ">=8.23.4 <9"
   # GHSA-cf2h-pxjq-68xw / GHSA-c859-jr93-m5j4 / GHSA-hqmv-qgp3-jx75 (minimatch 11.x <11.0.8)。
   #   3.x 系は対象外のため、11.x 系だけを上書きする。
   "minimatch@>=11.0.0 <12": ">=11.0.8 <12"
