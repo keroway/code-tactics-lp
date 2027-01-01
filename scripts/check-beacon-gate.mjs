@@ -25,6 +25,7 @@ import { walkHtml } from "./lib/walk-html.mjs";
  */
 
 const DIST_DIR = "dist";
+const PAGE_URL = "https://keroway.github.io/code-tactics-lp/";
 // 不活性領域を除去した後の HTML から <script ...> の開始タグだけを拾う。
 // コメント等に URL 文字列だけが残っているケースを実タグと誤認しないための前提。
 // 開始タグの終端は引用符の外の `>` だけ。属性値内の `>` で切らない(#320)。
@@ -99,10 +100,11 @@ const expectedToken = process.env.PUBLIC_CF_BEACON_TOKEN;
 // src 全体を小文字化するとパスの大文字小文字まで無視してしまう(#332)。
 // URL として解析し、scheme・host は正規化、pathname は区別して比較する。
 // フラグメントは取得先を変えないので除いて比較する(#616)。
+// ブラウザ同様ページ URL を基準に解決し、プロトコル相対表記も数える(#623)。
 function isBeaconSrc(src) {
   if (src === undefined) return false;
   try {
-    const url = new URL(src);
+    const url = new URL(src, PAGE_URL);
     url.hash = "";
     return url.href === BEACON_SRC;
   } catch {

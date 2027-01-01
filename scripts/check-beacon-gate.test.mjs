@@ -483,6 +483,10 @@ for (const [name, html] of [
     "空フラグメントだけ異なるタグ(#616)",
     `${BEACON_TAG}${BEACON_TAG.replace("beacon.min.js", "beacon.min.js#")}`,
   ],
+  [
+    "プロトコル相対 URL のタグ(#623)",
+    `${BEACON_TAG}${BEACON_TAG.replace("https://", "//")}`,
+  ],
 ]) {
   test(`同じページに${name}あれば失敗する(#525)`, async () => {
     await withTmpDir("check-beacon-gate-", async (tmp) => {
