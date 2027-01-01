@@ -49,6 +49,7 @@ const box = (type, body = "") => {
   return Buffer.concat([header, data]);
 };
 const FTYP = box("ftyp", "isom\0\0\0\0isommp41");
+const MOOV = box("moov", "x");
 
 // 各形式の正常な最小データ(#506, #598)。poster は画素までデコードするので
 // 実際の JPEG を生成し、縦横比の照合用に 1280x800 にする(#516, #601)。
@@ -60,7 +61,7 @@ const POSTER_JPEG = await sharp({
 const ASSET_HEADERS = {
   "hero-poster.jpg": POSTER_JPEG,
   "hero-battle.webm": webm(ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY))),
-  "hero-battle.mp4": Buffer.concat([FTYP, box("mdat", "x")]),
+  "hero-battle.mp4": Buffer.concat([FTYP, MOOV, box("mdat", "x")]),
 };
 
 // 識別子を 1 バイト欠いたデータ。
@@ -1013,13 +1014,36 @@ for (const [name, label, content, ok] of [
     Buffer.from("\0\0\0\x18ftyp", "latin1"),
     false,
   ],
-  ["hero-battle.mp4", "ftyp だけで mdat が無い", FTYP, false],
-  ["hero-battle.mp4", "mdat が空", Buffer.concat([FTYP, box("mdat")]), false],
+  ["hero-battle.mp4", "mdat が無い", Buffer.concat([FTYP, MOOV]), false],
+  [
+    "hero-battle.mp4",
+    "mdat が空",
+    Buffer.concat([FTYP, MOOV, box("mdat")]),
+    false,
+  ],
   [
     "hero-battle.mp4",
     "mdat が途中で切れている",
-    Buffer.concat([FTYP, box("mdat", "xx").subarray(0, -1)]),
+    Buffer.concat([FTYP, MOOV, box("mdat", "xx").subarray(0, -1)]),
     false,
+  ],
+  [
+    "hero-battle.mp4",
+    "moov だけが無い",
+    Buffer.concat([FTYP, box("mdat", "x")]),
+    false,
+  ],
+  [
+    "hero-battle.mp4",
+    "moov が空",
+    Buffer.concat([FTYP, box("moov"), box("mdat", "x")]),
+    false,
+  ],
+  [
+    "hero-battle.mp4",
+    "moov が mdat の後ろにある",
+    Buffer.concat([FTYP, box("mdat", "x"), MOOV]),
+    true,
   ],
   ["hero-battle.webm", "Segment に Cluster が無い", webm(), false],
   ["hero-battle.webm", "Cluster が空", webm(ebml(CLUSTER_ID)), false],
