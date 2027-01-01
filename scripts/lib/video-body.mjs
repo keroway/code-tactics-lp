@@ -31,6 +31,7 @@ export function hasMp4MediaData(data) {
 const EBML_HEADER = 0x1a45dfa3;
 const SEGMENT = 0x18538067;
 const CLUSTER = 0x1f43b675;
+const TRACKS = 0x1654ae6b;
 const SIMPLE_BLOCK = 0xa3;
 const BLOCK_GROUP = 0xa0;
 const BLOCK = 0xa1;
@@ -41,7 +42,7 @@ const CLUSTER_TERMINATORS = new Set([
   CLUSTER,
   0x114d9b74, // SeekHead
   0x1549a966, // Info
-  0x1654ae6b, // Tracks
+  TRACKS,
   0x1c53bb6b, // Cues
   0x1043a770, // Chapters
   0x1254c367, // Tags
@@ -148,7 +149,8 @@ function hasFrame(data, { start, end }) {
   return offset < end && listed <= end - offset;
 }
 
-// WebM: Segment 内の Cluster に、フレームを持つ Block があること。
+// WebM: Segment 直下に中身のある Tracks があり(#615)、Cluster にフレームを持つ
+// Block があること。Tracks の中身の構造は検査しない。
 export function hasWebmMediaData(data) {
   const top = readElements(data, 0, data.length);
   if (top?.[0]?.id !== EBML_HEADER) return false;
@@ -156,6 +158,7 @@ export function hasWebmMediaData(data) {
   if (!segment) return false;
   const children = readElements(data, segment.start, segment.end);
   if (!children) return false;
+  if (!children.some((e) => e.id === TRACKS && e.end > e.start)) return false;
   let found = false;
   for (const cluster of children.filter((e) => e.id === CLUSTER)) {
     const blocks = readElements(data, cluster.start, cluster.end);

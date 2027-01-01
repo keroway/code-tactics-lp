@@ -39,8 +39,12 @@ const SEGMENT_ID = [0x18, 0x53, 0x80, 0x67];
 const CLUSTER_ID = [0x1f, 0x43, 0xb6, 0x75];
 // トラック 1・時刻 0・フラグの後ろに 1 バイトのフレーム。
 const BLOCK_BODY = [0x81, 0x00, 0x00, 0x80, 0xff];
-const webm = (...segmentChildren) =>
+const TRACKS_ID = [0x16, 0x54, 0xae, 0x6b];
+// 中身は TrackEntry(0xAE) 1 件。
+const TRACKS = ebml(TRACKS_ID, ebml([0xae]));
+const rawWebm = (...segmentChildren) =>
   Buffer.concat([ebml(EBML_ID), ebml(SEGMENT_ID, ...segmentChildren)]);
+const webm = (...segmentChildren) => rawWebm(TRACKS, ...segmentChildren);
 const box = (type, body = "") => {
   const data = Buffer.from(body, "latin1");
   const header = Buffer.alloc(8);
@@ -1090,7 +1094,9 @@ for (const [name, label, content, ok] of [
     "長さ不明の Cluster の次の Cluster にだけフレームがある",
     Buffer.concat([
       ebml(EBML_ID),
-      Buffer.from([...SEGMENT_ID, 0xff, ...CLUSTER_ID, 0xff]),
+      Buffer.from([...SEGMENT_ID, 0xff]),
+      TRACKS,
+      Buffer.from([...CLUSTER_ID, 0xff]),
       ebml([0xe7], [0x00]),
       ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY)),
     ]),
@@ -1115,10 +1121,24 @@ for (const [name, label, content, ok] of [
     "Segment と Cluster が長さ不明",
     Buffer.concat([
       ebml(EBML_ID),
-      Buffer.from([...SEGMENT_ID, 0xff, ...CLUSTER_ID, 0xff]),
+      Buffer.from([...SEGMENT_ID, 0xff]),
+      TRACKS,
+      Buffer.from([...CLUSTER_ID, 0xff]),
       ebml([0xa3], BLOCK_BODY),
     ]),
     true,
+  ],
+  [
+    "hero-battle.webm",
+    "Tracks が無い",
+    rawWebm(ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY))),
+    false,
+  ],
+  [
+    "hero-battle.webm",
+    "Tracks が空",
+    rawWebm(ebml(TRACKS_ID), ebml(CLUSTER_ID, ebml([0xa3], BLOCK_BODY))),
+    false,
   ],
 ]) {
   test(`dist/${name} が${label}なら${ok ? "成功" : "失敗"}する（#598）`, async () => {
