@@ -170,6 +170,13 @@ function findXmlSyntaxError(xml) {
     if (pi[1] === "xml" && !XML_DECL_RE.test(m[1])) {
       return `XML 宣言が XML 文法に従っていません: <?${m[1].slice(0, 60)}?>`;
     }
+    // 実データは UTF-8 として読むので、宣言値が違えば読み手が復号を誤る（#610）。
+    // encoding 名は大文字小文字を区別しない（XML 1.0 §4.3.3）。
+    const encoding =
+      pi[1] === "xml" && /encoding[ \t\r\n]*=[ \t\r\n]*["']([^"']*)/.exec(m[1]);
+    if (encoding && encoding[1].toLowerCase() !== "utf-8") {
+      return `XML 宣言の encoding が ${encoding[1]} で、実データの UTF-8 と一致しません`;
+    }
   }
   // CDATA は要素内のテキストとしては有効だが、ルート外では文字列扱いにする
   // ため、削除せず非空白のプレースホルダに置き換える（#385）。
