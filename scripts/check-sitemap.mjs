@@ -565,12 +565,16 @@ if (missing.length > 0 || unexpected.length > 0) {
 }
 
 // 1 行目だけを見ると 2 行目以降の不一致を見逃すので、全行を集める（#586）。
+// 行頭の空白とキーの大文字小文字はクローラーが区別しないので、ここでも
+// 区別しない（#627）。URL の大文字小文字は保つ。
+const SITEMAP_LINE_RE = /^[ \t]*sitemap:/i;
+
 function extractSitemapUrls(txt) {
   return new Set(
     txt
       .split("\n")
-      .filter((l) => l.startsWith("Sitemap:"))
-      .map((l) => l.slice("Sitemap:".length).trim())
+      .filter((l) => SITEMAP_LINE_RE.test(l))
+      .map((l) => l.replace(SITEMAP_LINE_RE, "").trim())
   );
 }
 
