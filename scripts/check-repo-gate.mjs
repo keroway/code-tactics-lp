@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { decodeUrlAttr } from "./lib/decode-url-attr.mjs";
 import { stripInertHtml } from "./lib/strip-inert-html.mjs";
 import { walkHtml } from "./lib/walk-html.mjs";
 
@@ -78,39 +79,6 @@ function findHrefValue(attributes) {
   return undefined;
 }
 
-// URL 判定に影響しうる最小限の HTML 文字参照（#285）。
-// 数値参照（10 進・16 進）は全て復号し、名前付きは URL 内で使われうるものに限る。
-const NAMED_ENTITIES = {
-  amp: "&",
-  colon: ":",
-  sol: "/",
-  period: ".",
-  // HTML の定義は ASCII の `-` ではなく U+2010（#628）。
-  hyphen: "\u2010",
-  quot: '"',
-  apos: "'",
-  lt: "<",
-  gt: ">",
-  Tab: "\t",
-  NewLine: "\n",
-};
-
-function decodeCharRef(match, hex, dec, name) {
-  if (name !== undefined) return NAMED_ENTITIES[name] ?? match;
-  const code = hex !== undefined ? Number.parseInt(hex, 16) : Number(dec);
-  if (!Number.isInteger(code) || code > 0x10ffff) return match;
-  return String.fromCodePoint(code);
-}
-
-// 文字参照の復号だけを行う。前後の空白や途中の tab / 改行の除去は URL パーサに
-// 任せる。trim() は U+00A0 などパーサが残す文字まで削り、解決先が食い違う（#617）。
-function decodeHref(raw) {
-  return raw.replace(
-    /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z]+);)/g,
-    decodeCharRef
-  );
-}
-
 // 公開時に本体リンクを持つべきページ（dist/ 相対）。
 // SiteFooter / FooterCta は全ページ共通だが、トップページと 404 は
 // astro.config.mjs の base 設定に関わらずこのパスに出力される
@@ -143,7 +111,7 @@ function countRepoAnchors(html, { dropNoscript = false } = {}) {
   }).matchAll(ANCHOR_PATTERN)) {
     const raw = findHrefValue(anchor[1]);
     if (raw === undefined) continue;
-    if (isRepoHref(decodeHref(raw))) count++;
+    if (isRepoHref(decodeUrlAttr(raw))) count++;
   }
   return count;
 }

@@ -487,6 +487,14 @@ for (const [name, html] of [
     "プロトコル相対 URL のタグ(#623)",
     `${BEACON_TAG}${BEACON_TAG.replace("https://", "//")}`,
   ],
+  [
+    "src に十進の数値文字参照を含むタグ(#629)",
+    `${BEACON_TAG}${BEACON_TAG.replace("beacon.min.js", "beacon&#46;min.js")}`,
+  ],
+  [
+    "src に十六進の数値文字参照を含むタグ(#629)",
+    `${BEACON_TAG}${BEACON_TAG.replace("beacon.min.js", "beacon&#x2e;min.js")}`,
+  ],
 ]) {
   test(`同じページに${name}あれば失敗する(#525)`, async () => {
     await withTmpDir("check-beacon-gate-", async (tmp) => {
@@ -497,6 +505,32 @@ for (const [name, html] of [
     });
   });
 }
+
+test("src に数値文字参照を含むビーコンが1件だけなら成功する(#629)", async () => {
+  await withTmpDir("check-beacon-gate-", async (tmp) => {
+    writeDistHtml(
+      tmp,
+      "index.html",
+      BEACON_TAG.replace("beacon.min.js", "beacon&#46;min.js")
+    );
+    const result = runScript(SCRIPT, { cwd: tmp, env: GATE_ENV });
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /OK/);
+  });
+});
+
+test("src の二重エスケープされた文字参照は一度だけ復号する(#629)", async () => {
+  await withTmpDir("check-beacon-gate-", async (tmp) => {
+    writeDistHtml(
+      tmp,
+      "index.html",
+      BEACON_TAG.replace("beacon.min.js", "beacon&amp;#46;min.js")
+    );
+    const result = runScript(SCRIPT, { cwd: tmp, env: GATE_ENV });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /missing script/);
+  });
+});
 
 test("HTML コメント内の URL だけでは成功しない(#227)", async () => {
   await withTmpDir("check-beacon-gate-", async (tmp) => {
