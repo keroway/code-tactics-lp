@@ -475,6 +475,14 @@ test("不活性領域の後ろに実ビーコンがあれば成功する(#303)",
 for (const [name, html] of [
   ["正常タグが2件", `${BEACON_TAG}${BEACON_TAG}`],
   ["正常タグの後ろに別 token のタグ", `${BEACON_TAG}${BEACON_TAG_WRONG_TOKEN}`],
+  [
+    "フラグメントだけ異なるタグ(#616)",
+    `${BEACON_TAG}${BEACON_TAG.replace("beacon.min.js", "beacon.min.js#duplicate")}`,
+  ],
+  [
+    "空フラグメントだけ異なるタグ(#616)",
+    `${BEACON_TAG}${BEACON_TAG.replace("beacon.min.js", "beacon.min.js#")}`,
+  ],
 ]) {
   test(`同じページに${name}あれば失敗する(#525)`, async () => {
     await withTmpDir("check-beacon-gate-", async (tmp) => {
