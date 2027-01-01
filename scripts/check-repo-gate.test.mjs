@@ -677,6 +677,27 @@ test("別要素の属性値内に疑似リンクがあっても後ろの実リ�
   });
 });
 
+// URL パーサが前後から除くのは C0 制御文字と半角スペースだけ。U+00A0 は残り、
+// 相対 URL として LP 内に解決される（#617）。
+for (const [label, prefix, status] of [
+  ["生の U+00A0", "\u00a0", 1],
+  ["文字参照 &#160; の U+00A0", "&#160;", 1],
+  ["半角スペース", " ", 0],
+]) {
+  test(`公開想定で href 先頭が${label}なら終了コードは ${status}（#617）`, async () => {
+    await withTmpDir("check-repo-gate-", async (tmp) => {
+      const html = `<a href="${prefix}https://github.com/keroway/code-tactics">x</a>`;
+      writeDistHtml(tmp, "index.html", html);
+      writeDistHtml(tmp, "404.html", html);
+      const result = runScript(SCRIPT, {
+        cwd: tmp,
+        env: { PUBLIC_REPO_PUBLIC: "true" },
+      });
+      assert.equal(result.status, status);
+    });
+  });
+}
+
 test("template や script の外にある実リンクは数える（#301）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<template>x</template>${REPO_LINK}<script>var a = 1;</script>`;
