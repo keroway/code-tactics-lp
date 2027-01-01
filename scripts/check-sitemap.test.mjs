@@ -994,6 +994,34 @@ test("最小・standalone 付きの正しい XML 宣言は許容する（#415）
   }
 });
 
+for (const [name, key, valid] of [
+  ["sitemap-index.xml", "indexXml", VALID_INDEX_XML],
+  ["sitemap-0.xml", "sitemapXml", VALID_SITEMAP_XML],
+]) {
+  test(`${name} の XML 宣言が UTF-16 なら失敗する（#610）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, { [key]: valid.replace("UTF-8", "UTF-16") });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.ok(result.stderr.startsWith(`${name} が`), result.stderr);
+      assert.match(result.stderr, /encoding が UTF-16/);
+    });
+  });
+
+  test(`${name} の XML 宣言の encoding は小文字の utf-8 でも省略でも成功する（#610）`, async () => {
+    for (const xml of [
+      valid.replace("UTF-8", "utf-8"),
+      valid.replace(' encoding="UTF-8"', ""),
+    ]) {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, { [key]: xml });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 0, result.stderr);
+      });
+    }
+  });
+}
+
 for (const [label, prefix] of [
   ["半角空白", " "],
   ["改行", "\n"],
