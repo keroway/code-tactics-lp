@@ -102,16 +102,13 @@ function decodeCharRef(match, hex, dec, name) {
   return String.fromCodePoint(code);
 }
 
-// ブラウザの href 解釈に合わせ、文字参照を復号してから前後の空白と
-// 途中の tab / 改行を取り除く（URL パーサが除去する文字）。
-function normalizeHref(raw) {
-  return raw
-    .replace(
-      /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z]+);)/g,
-      decodeCharRef
-    )
-    .replace(/[\t\n\r]/g, "")
-    .trim();
+// 文字参照の復号だけを行う。前後の空白や途中の tab / 改行の除去は URL パーサに
+// 任せる。trim() は U+00A0 などパーサが残す文字まで削り、解決先が食い違う（#617）。
+function decodeHref(raw) {
+  return raw.replace(
+    /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z]+);)/g,
+    decodeCharRef
+  );
 }
 
 // 公開時に本体リンクを持つべきページ（dist/ 相対）。
@@ -146,7 +143,7 @@ function countRepoAnchors(html, { dropNoscript = false } = {}) {
   }).matchAll(ANCHOR_PATTERN)) {
     const raw = findHrefValue(anchor[1]);
     if (raw === undefined) continue;
-    if (isRepoHref(normalizeHref(raw))) count++;
+    if (isRepoHref(decodeHref(raw))) count++;
   }
   return count;
 }
