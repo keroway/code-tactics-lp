@@ -681,6 +681,27 @@ for (const [position, txt] of [
   }
 }
 
+for (const [label, line] of [
+  ["行頭が空白の", `  ${OBSOLETE_LINE}`],
+  ["行頭がタブの", `\t${OBSOLETE_LINE}`],
+  ["キーが小文字の", OBSOLETE_LINE.replace("Sitemap:", "sitemap:")],
+]) {
+  for (const [file, key] of [
+    ["public/robots.txt", "robotsTxt"],
+    ["dist/robots.txt", "distRobotsTxt"],
+  ]) {
+    test(`${file} にだけ${label} Sitemap: 行があれば失敗する（#627）`, async () => {
+      await withTmpDir("check-sitemap-", async (tmp) => {
+        setupFixture(tmp, { [key]: `${VALID_ROBOTS_TXT}${line}` });
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Sitemap: 行の参照先一覧が一致しません/);
+        assert.match(result.stderr, /obsolete\.xml/);
+      });
+    });
+  }
+}
+
 test("両方の robots.txt の Sitemap: 行が順序違いの同じ一覧なら成功する（#586）", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp, {
