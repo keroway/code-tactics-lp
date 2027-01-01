@@ -726,6 +726,28 @@ for (const [suffix, isRepo] of [
   }
 }
 
+// `&hyphen;` は ASCII の `-` ではなく U+2010。数値参照と同じく別のパスになる（#628）。
+for (const [label, hyphen, isRepo] of [
+  ["&hyphen;", "&hyphen;", false],
+  ["&#8208;", "&#8208;", false],
+  ["ASCII の &#45;", "&#45;", true],
+]) {
+  for (const [mode, options, status] of [
+    ["公開", { env: { PUBLIC_REPO_PUBLIC: "true" } }, isRepo ? 0 : 1],
+    ["非公開", { unset: ["PUBLIC_REPO_PUBLIC"] }, isRepo ? 1 : 0],
+  ]) {
+    test(`${mode}想定で本体 URL のハイフンが ${label} なら終了コードは ${status}（#628）`, async () => {
+      await withTmpDir("check-repo-gate-", async (tmp) => {
+        const html = `<a href="https://github.com/keroway/code${hyphen}tactics">x</a>`;
+        writeDistHtml(tmp, "index.html", html);
+        writeDistHtml(tmp, "404.html", html);
+        const result = runScript(SCRIPT, { cwd: tmp, ...options });
+        assert.equal(result.status, status, result.stderr);
+      });
+    });
+  }
+}
+
 test("template や script の外にある実リンクは数える（#301）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<template>x</template>${REPO_LINK}<script>var a = 1;</script>`;

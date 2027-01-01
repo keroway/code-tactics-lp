@@ -85,7 +85,8 @@ const NAMED_ENTITIES = {
   colon: ":",
   sol: "/",
   period: ".",
-  hyphen: "-",
+  // HTML の定義は ASCII の `-` ではなく U+2010（#628）。
+  hyphen: "\u2010",
   quot: '"',
   apos: "'",
   lt: "<",
