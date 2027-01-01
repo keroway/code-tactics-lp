@@ -698,6 +698,34 @@ for (const [label, prefix, status] of [
   });
 }
 
+// pathname に `%` が残る名前は別のパス。末尾と `/` 以外は本体リンクではない（#621）。
+for (const [suffix, isRepo] of [
+  ["", true],
+  ["/", true],
+  ["/issues", true],
+  ["?tab=readme", true],
+  ["#readme", true],
+  ["-lp", false],
+  ["%2Dlp", false],
+  ["%20copy", false],
+  ["\u00a0", false],
+]) {
+  for (const [mode, options, status] of [
+    ["公開", { env: { PUBLIC_REPO_PUBLIC: "true" } }, isRepo ? 0 : 1],
+    ["非公開", { unset: ["PUBLIC_REPO_PUBLIC"] }, isRepo ? 1 : 0],
+  ]) {
+    test(`${mode}想定で本体 URL の末尾が ${JSON.stringify(suffix)} なら終了コードは ${status}（#621）`, async () => {
+      await withTmpDir("check-repo-gate-", async (tmp) => {
+        const html = `<a href="https://github.com/keroway/code-tactics${suffix}">x</a>`;
+        writeDistHtml(tmp, "index.html", html);
+        writeDistHtml(tmp, "404.html", html);
+        const result = runScript(SCRIPT, { cwd: tmp, ...options });
+        assert.equal(result.status, status, result.stderr);
+      });
+    });
+  }
+}
+
 test("template や script の外にある実リンクは数える（#301）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<template>x</template>${REPO_LINK}<script>var a = 1;</script>`;

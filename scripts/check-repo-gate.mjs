@@ -31,16 +31,15 @@ import { walkHtml } from "./lib/walk-html.mjs";
 const DIST_DIR = "dist";
 
 // 本体ゲームリポジトリ。LP 自身（`-lp` 接尾）は対象外にする。
-// 否定先読みは `-lp` ではなく**リポジトリ名に使える文字全般**を弾く。
-// `(?!-lp)` だと `code-tactics-docs` や `code-tactics2` のような別リポジトリまで
-// 拾ってしまい、無関係な URL で CI が落ちる。
-// `/issues` や末尾の `"` は文字クラス外なので、意図どおり一致する。
+// リポジトリ名の直後は末尾か `/` だけを許可する（#621）。除外する文字を列挙すると、
+// pathname に `%` で残る `code-tactics%2Dlp`（= `-lp`）などの別名まで拾う。
+// `/issues` やクエリ・フラグメント付き（pathname に含まれない）は一致する。
 // 先頭を `^` で固定する（#271）。固定しないと
 // `https://example.invalid/?next=https://github.com/keroway/code-tactics` のように
 // 別サイトのクエリに本体 URL を含む href まで本体リンクとして数えてしまう。
 // scheme / host は大文字小文字を区別しないので `i` を付ける。
 // URL 全体ではなく、ページ URL 基準で解決した後の pathname に適用する（#295）。
-const REPO_PATH_PATTERN = /^\/keroway\/code-tactics(?![A-Za-z0-9._-])/i;
+const REPO_PATH_PATTERN = /^\/keroway\/code-tactics(?=\/|$)/i;
 
 // href の解決基準。プロトコル相対 `//github.com/...` は https のページ上で
 // https に解決されるため、基準は LP の HTTPS URL とする。
