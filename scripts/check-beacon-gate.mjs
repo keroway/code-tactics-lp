@@ -98,10 +98,13 @@ const expectedToken = process.env.PUBLIC_CF_BEACON_TOKEN;
 // token 欠落・不一致の script も「出力されている」と誤判定してしまう(#227)。
 // src 全体を小文字化するとパスの大文字小文字まで無視してしまう(#332)。
 // URL として解析し、scheme・host は正規化、pathname は区別して比較する。
+// フラグメントは取得先を変えないので除いて比較する(#616)。
 function isBeaconSrc(src) {
   if (src === undefined) return false;
   try {
-    return new URL(src).href === BEACON_SRC;
+    const url = new URL(src);
+    url.hash = "";
+    return url.href === BEACON_SRC;
   } catch {
     return false;
   }
