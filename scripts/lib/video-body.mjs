@@ -3,10 +3,11 @@
  * 見るのは要素の長さと配置だけで、コーデックのビットストリームは検査しない。
  */
 
-// ISO BMFF: 最上位の box がすべてファイル内に収まり、中身のある mdat があること。
+// ISO BMFF: 最上位の box がすべてファイル内に収まり、中身のある mdat と、
+// トラック情報を持つ moov があること(#609)。moov の中身の構造は検査しない。
 export function hasMp4MediaData(data) {
   let offset = 0;
-  let found = false;
+  const found = new Set();
   while (offset < data.length) {
     if (offset + 8 > data.length) return false;
     let size = data.readUInt32BE(offset);
@@ -20,11 +21,11 @@ export function hasMp4MediaData(data) {
       size = data.length - offset; // ファイル末尾まで
     }
     if (size < header || offset + size > data.length) return false;
-    if (data.toString("latin1", offset + 4, offset + 8) === "mdat")
-      found ||= size > header;
+    if (size > header)
+      found.add(data.toString("latin1", offset + 4, offset + 8));
     offset += size;
   }
-  return found;
+  return found.has("mdat") && found.has("moov");
 }
 
 const EBML_HEADER = 0x1a45dfa3;
