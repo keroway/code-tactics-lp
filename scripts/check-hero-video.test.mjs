@@ -652,6 +652,29 @@ for (const [name, error] of Object.entries(ASSET_ERRORS)) {
   }
 }
 
+// URL パーサが削るのは C0 制御文字と半角スペースだけで、U+00A0 はパスの一部になる。
+for (const [name, error] of Object.entries(ASSET_ERRORS)) {
+  for (const [label, prefix, ok] of [
+    ["先頭に U+00A0 がある", "\u00a0", false],
+    ["先頭に半角スペースがある", " ", true],
+  ]) {
+    test(`${name} の参照の${label}なら${ok ? "成功" : "失敗"}する（#622）`, async () => {
+      await withTmpDir("check-hero-video-", async (tmp) => {
+        const path = `/code-tactics-lp/${name}`;
+        writeDistHtml(
+          tmp,
+          "index.html",
+          FULL_VIDEO_HTML.replace(`"${path}"`, `"${prefix}${path}"`)
+        );
+        writeHeroAssets(tmp);
+        const result = runScript(SCRIPT, { cwd: tmp });
+        assert.equal(result.status, ok ? 0 : 1, result.stderr);
+        if (!ok) assert.match(result.stderr, error);
+      });
+    });
+  }
+}
+
 test("poster だけ base が正しく source の base が欠落していれば失敗する（#273）", async () => {
   await withTmpDir("check-hero-video-", async (tmp) => {
     writeDistHtml(

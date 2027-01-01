@@ -75,10 +75,11 @@ const PAGE_URL = new URL(`${BASE_PATH}/`, SITE);
 // 部分一致だと `hero-poster.jpg.missing` のような別ファイルも通ってしまう(#269)。
 // トップページの配信 URL を基準に解決し、クエリ・フラグメントを除いたパスが
 // `${BASE_PATH}/${name}` と完全一致するかで判定する。
+// 前後の空白処理は URL パーサに任せる。trim() はパスの一部になる U+00A0 まで削る(#622)。
 function refersToAsset(url, name) {
   let resolved;
   try {
-    resolved = new URL(url.trim(), PAGE_URL);
+    resolved = new URL(url, PAGE_URL);
   } catch {
     return false;
   }
