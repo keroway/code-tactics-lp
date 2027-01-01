@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { decodeUrlAttr } from "./lib/decode-url-attr.mjs";
 import { stripInertHtml } from "./lib/strip-inert-html.mjs";
 import { walkHtml } from "./lib/walk-html.mjs";
 
@@ -101,10 +102,11 @@ const expectedToken = process.env.PUBLIC_CF_BEACON_TOKEN;
 // URL として解析し、scheme・host は正規化、pathname は区別して比較する。
 // フラグメントは取得先を変えないので除いて比較する(#616)。
 // ブラウザ同様ページ URL を基準に解決し、プロトコル相対表記も数える(#623)。
+// 解決の前に、ブラウザ同様 HTML の文字参照を一度だけ復号する(#629)。
 function isBeaconSrc(src) {
   if (src === undefined) return false;
   try {
-    const url = new URL(src, PAGE_URL);
+    const url = new URL(decodeUrlAttr(src), PAGE_URL);
     url.hash = "";
     return url.href === BEACON_SRC;
   } catch {
