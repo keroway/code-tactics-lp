@@ -1134,6 +1134,46 @@ for (const [label, extra, pattern] of [
   });
 }
 
+for (const [label, from, to, name] of [
+  [
+    "数字だけのローカル名の属性",
+    "<urlset ",
+    '<urlset xmlns:x="urn:x" x:1="a" ',
+    "x:1",
+  ],
+  ["数字だけのローカル名の要素", "</urlset>", "<xml:1/></urlset>", "xml:1"],
+  [
+    "記号で始まるローカル名の属性",
+    "<urlset ",
+    '<urlset xmlns:x="urn:x" x:-a="a" ',
+    "x:-a",
+  ],
+]) {
+  test(`${label}は失敗する（#611）`, async () => {
+    await withTmpDir("check-sitemap-", async (tmp) => {
+      setupFixture(tmp, {
+        sitemapXml: VALID_SITEMAP_XML.replace(from, to),
+      });
+      const result = runScript(SCRIPT, { cwd: tmp });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, new RegExp(`${name} のローカル名が不正です`));
+    });
+  });
+}
+
+test("数字が先頭以外にあるローカル名は許容する（#611）", async () => {
+  await withTmpDir("check-sitemap-", async (tmp) => {
+    setupFixture(tmp, {
+      sitemapXml: VALID_SITEMAP_XML.replace(
+        "<urlset ",
+        '<urlset xmlns:x="urn:x" x:a1="a" '
+      ).replace("</urlset>", "<x:a1/></urlset>"),
+    });
+    const result = runScript(SCRIPT, { cwd: tmp });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
 test("正常な接頭辞宣言と既定名前空間の解除は許容する（#590）", async () => {
   await withTmpDir("check-sitemap-", async (tmp) => {
     setupFixture(tmp, {

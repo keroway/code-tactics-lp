@@ -119,6 +119,9 @@ const XML_DECL_RE =
 // XML の S 以外の文字。`\S` は U+00A0 などを空白扱いにして見逃す（#591）。
 const NON_XML_SPACE_RE = /[^ \t\r\n]/;
 
+// コロンを含まない名前（NCName、ASCII 範囲）。接頭辞とローカル名の両方に使う。
+const NCNAME_RE = /^[A-Za-z_][\w.-]*$/;
+
 // 開始/終了タグの対応と単一ルートを検査する（#368）。loc の抽出は正規表現なので、
 // 閉じタグ欠落などの不正な文書を URL 比較だけで成功にしないための前段ゲート。
 // 不正なら理由の文字列、正常なら null を返す。
@@ -222,7 +225,7 @@ function findXmlSyntaxError(xml) {
           const prefix = attrName.slice(6);
           // 接頭辞はコロンを含まない名前（NCName、ASCII 範囲）で、接頭辞付き宣言の
           // URI は空にできない（解除できるのは既定名前空間だけ）。未使用でも拒否する（#590）。
-          if (!/^[A-Za-z_][\w.-]*$/.test(prefix)) {
+          if (!NCNAME_RE.test(prefix)) {
             return `namespace 接頭辞が不正です: ${attrName}`;
           }
           if (uri === "") {
@@ -259,6 +262,17 @@ function findXmlSyntaxError(xml) {
         }
         expanded.add(key);
       }
+      // 接頭辞付きの名前のローカル名も NCName でなければならない（#611）。
+      const badLocal = [name, ...attrPairs.map((a) => a[0])].find((n) => {
+        const parts = n.split(":");
+        return (
+          !n.startsWith("xmlns:") &&
+          parts.length === 2 &&
+          parts[1] !== "" &&
+          !NCNAME_RE.test(parts[1])
+        );
+      });
+      if (badLocal) return `名前 ${badLocal} のローカル名が不正です`;
       // 接頭辞付きの要素名・属性名は、その接頭辞が束縛済みでなければならない（#403）。
       const unbound = [name, ...attrPairs.map((a) => a[0])].find((n) => {
         const parts = n.split(":");
