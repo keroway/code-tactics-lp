@@ -265,7 +265,23 @@ async function checkPaths(browserContext, label) {
 }
 
 const browser = await chromium.launch();
-const context = await browser.newContext();
+
+// ページ内の未捕捉例外は goto を失敗させないため、context 単位で収集する (#637)。
+// 後続の検査が先に落ちても原因が分かるよう、発生時点で出力する。
+let pageErrorCount = 0;
+async function newWatchedContext(label, options) {
+  const watched = await browser.newContext(options);
+  watched.on("weberror", (webError) => {
+    pageErrorCount++;
+    const error = webError.error();
+    console.error(
+      `pageerror (${label}, ${webError.page()?.url() ?? "unknown url"}): ${error.stack || error.message}`
+    );
+  });
+  return watched;
+}
+
+const context = await newWatchedContext("desktop");
 
 let violationCount = 0;
 
@@ -273,7 +289,7 @@ try {
   violationCount += await checkPaths(context, "desktop");
 
   violationCount += await checkFaq(context, "desktop");
-  const faqMobileContext = await browser.newContext({
+  const faqMobileContext = await newWatchedContext("mobile", {
     viewport: { width: 375, height: 667 },
   });
   try {
@@ -288,7 +304,7 @@ try {
   }
 
   violationCount += await checkAllSectionsVisible(context, "motion");
-  const reducedContext = await browser.newContext({
+  const reducedContext = await newWatchedContext("reduced-motion", {
     reducedMotion: "reduce",
   });
   try {
@@ -302,7 +318,7 @@ try {
   }
 
   // JS disabled + mobile: section links stay usable and no dead toggle remains (#431).
-  const noJsContext = await browser.newContext({
+  const noJsContext = await newWatchedContext("no-JS mobile", {
     viewport: { width: 375, height: 667 },
     javaScriptEnabled: false,
   });
@@ -340,7 +356,7 @@ try {
 
   // Mobile viewport pass: verify the hamburger menu opens and is axe-clean (#004).
   const mobileUrl = new URL("", BASE_URL).href;
-  const mobileContext = await browser.newContext({
+  const mobileContext = await newWatchedContext("mobile menu", {
     viewport: { width: 375, height: 667 },
   });
   const mobilePage = await mobileContext.newPage();
@@ -568,7 +584,10 @@ try {
     await mobileContext.close();
   }
 
-  if (violationCount > 0) {
+  if (pageErrorCount > 0) {
+    console.error(`${pageErrorCount} uncaught page error(s) found`);
+  }
+  if (violationCount > 0 || pageErrorCount > 0) {
     process.exit(1);
   }
 } finally {
