@@ -226,6 +226,35 @@ async function checkAllSectionsVisible(browserContext, label, options) {
   return violations;
 }
 
+// プログラム節のコードブロックは、フォーカス可能な領域としてロールと名前を持つ (#639)。
+// role の無い pre の aria-label は axe が incomplete 扱いにし、violations に出ない。
+async function checkProgramCodeName(browserContext) {
+  const page = await browserContext.newPage();
+  try {
+    await gotoAndVerify(
+      page,
+      new URL("", BASE_URL).href,
+      PATHS[0].titleIncludes
+    );
+    const count = await page
+      .locator("#program")
+      .getByRole("group", {
+        name: "行動ルールと等価なプログラムテキスト",
+        exact: true,
+      })
+      .and(page.locator('pre[tabindex="0"]'))
+      .count();
+    if (count !== 1) {
+      throw new Error(
+        `program code block: expected 1 focusable pre with role group and accessible name, got ${count}`
+      );
+    }
+    console.log("program code block: focusable group has an accessible name");
+  } finally {
+    await page.close();
+  }
+}
+
 // PATHS の全ページを通常状態で axe 検査する。viewport は context 側で決まる (#362)。
 async function checkPaths(browserContext, label) {
   let violations = 0;
@@ -287,6 +316,7 @@ let violationCount = 0;
 
 try {
   violationCount += await checkPaths(context, "desktop");
+  await checkProgramCodeName(context);
 
   violationCount += await checkFaq(context, "desktop");
   const faqMobileContext = await newWatchedContext("mobile", {
