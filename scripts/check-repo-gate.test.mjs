@@ -17,6 +17,29 @@ function writeDistHtml(tmp, name, content) {
   writeFileSync(full, content);
 }
 
+// index.html の CTA は 3 か所（#633）。残り 2 か所を本物のリンクで埋め、
+// 検査対象の html が 3 件目として数えられるかで成否が決まるようにする。
+const OTHER_CTAS = `${REPO_LINK}${REPO_LINK}`;
+
+function writePages(tmp, html) {
+  writeDistHtml(tmp, "index.html", `${OTHER_CTAS}${html}`);
+  writeDistHtml(tmp, "404.html", html);
+}
+
+test("公開想定で index.html の CTA 2 か所が準備中のままなら失敗する（#633）", async () => {
+  await withTmpDir("check-repo-gate-", async (tmp) => {
+    const pending = '<span aria-disabled="true">GitHub（準備中）</span>';
+    writeDistHtml(tmp, "index.html", `${REPO_LINK}${pending}${pending}`);
+    writeDistHtml(tmp, "404.html", REPO_LINK);
+    const result = runScript(SCRIPT, {
+      cwd: tmp,
+      env: { PUBLIC_REPO_PUBLIC: "true" },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /index\.html: 1 \/ 3 件/);
+  });
+});
+
 test("dist/ に HTML が無ければ失敗する", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     mkdirSync(join(tmp, "dist"), { recursive: true });
@@ -98,8 +121,7 @@ test("公開想定なのにリンクが無ければ失敗する", async () => {
 
 test("公開想定でリンクがあれば成功する", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
-    writeDistHtml(tmp, "index.html", REPO_LINK);
-    writeDistHtml(tmp, "404.html", REPO_LINK);
+    writePages(tmp, REPO_LINK);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -140,17 +162,14 @@ test("非公開想定で別サイトのクエリ内の本体 URL は流出と見
 
 test("公開想定で別サイトのクエリ内の本体 URL は本体リンクに数えない（#271）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
-    writeDistHtml(tmp, "index.html", FOREIGN_LINK);
+    writeDistHtml(tmp, "index.html", `${OTHER_CTAS}${FOREIGN_LINK}`);
     writeDistHtml(tmp, "404.html", REPO_LINK);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
     });
     assert.equal(result.status, 1);
-    assert.match(
-      result.stderr,
-      /次のページに本体リンクがありません[\s\S]*index\.html/
-    );
+    assert.match(result.stderr, /index\.html: 2 \/ 3 件/);
   });
 });
 
@@ -197,8 +216,7 @@ for (const [label, link] of NOTATION_VARIANTS) {
 
   test(`公開想定で本体リンクの表記ゆれ（${label}）も本体リンクに数える（#285）`, async () => {
     await withTmpDir("check-repo-gate-", async (tmp) => {
-      writeDistHtml(tmp, "index.html", link);
-      writeDistHtml(tmp, "404.html", link);
+      writePages(tmp, link);
       const result = runScript(SCRIPT, {
         cwd: tmp,
         env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -253,7 +271,7 @@ test("公開想定でプレーンテキストの URL しかなければ失敗す
     writeDistHtml(
       tmp,
       "index.html",
-      "<p>https://github.com/keroway/code-tactics</p>"
+      `${OTHER_CTAS}<p>https://github.com/keroway/code-tactics</p>`
     );
     writeDistHtml(tmp, "404.html", REPO_LINK);
     const result = runScript(SCRIPT, {
@@ -261,26 +279,21 @@ test("公開想定でプレーンテキストの URL しかなければ失敗す
       env: { PUBLIC_REPO_PUBLIC: "true" },
     });
     assert.equal(result.status, 1);
-    assert.match(
-      result.stderr,
-      /次のページに本体リンクがありません[\s\S]*index\.html/
-    );
+    assert.match(result.stderr, /index\.html: 2 \/ 3 件/);
   });
 });
 
 test("公開想定で 404 ページだけリンクが欠落していれば失敗する（部分欠落, #231）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
-    writeDistHtml(tmp, "index.html", REPO_LINK);
+    writeDistHtml(tmp, "index.html", `${OTHER_CTAS}${REPO_LINK}`);
     writeDistHtml(tmp, "404.html", "<p>GitHub（準備中）</p>");
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
     });
     assert.equal(result.status, 1);
-    assert.match(
-      result.stderr,
-      /次のページに本体リンクがありません[\s\S]*404\.html/
-    );
+    assert.match(result.stderr, /404\.html: 0 \/ 1 件/);
+    assert.doesNotMatch(result.stderr, /index\.html/);
   });
 });
 
@@ -343,8 +356,7 @@ for (const name of [
   test(`公開想定で ${name} カスタム要素内の実リンクは通常要素として数える（#387）`, async () => {
     await withTmpDir("check-repo-gate-", async (tmp) => {
       const html = `<${name}>${REPO_LINK}</${name}>`;
-      writeDistHtml(tmp, "index.html", html);
-      writeDistHtml(tmp, "404.html", html);
+      writePages(tmp, html);
       const result = runScript(SCRIPT, {
         cwd: tmp,
         env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -357,8 +369,7 @@ for (const name of [
 test("公開想定で plaintext より前の実リンクは数えて成功する（#360）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `${REPO_LINK}<plaintext>x`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -384,8 +395,7 @@ test("公開想定で未閉鎖 script 内だけの本体リンクは数えず失
 test("公開想定で未閉鎖 script より前の実リンクは数えて成功する（#389）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `${REPO_LINK}<script>x`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -423,8 +433,7 @@ for (const name of [
   test(`公開想定で未閉鎖 ${name} より前の実リンクは数えて成功する（#391）`, async () => {
     await withTmpDir("check-repo-gate-", async (tmp) => {
       const html = `${REPO_LINK}<${name}>x`;
-      writeDistHtml(tmp, "index.html", html);
-      writeDistHtml(tmp, "404.html", html);
+      writePages(tmp, html);
       const result = runScript(SCRIPT, {
         cwd: tmp,
         env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -451,8 +460,7 @@ test("公開想定で未終端コメント内だけの本体リンクは数え�
 test("公開想定で未終端コメントより前の実リンクは数えて成功する（#395）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `${REPO_LINK}<!-- unclosed`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -464,8 +472,7 @@ test("公開想定で未終端コメントより前の実リンクは数えて�
 test("公開想定で閉じたコメント後の実リンクは数えて成功する（#395）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<!-- closed -->${REPO_LINK}`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -477,22 +484,20 @@ test("公開想定で閉じたコメント後の実リンクは数えて成功�
 test("公開想定で noscript 内だけの本体リンクは数えず失敗する（#334）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<noscript>${REPO_LINK}</noscript>`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /次のページに本体リンクがありません/);
+    assert.match(result.stderr, /index\.html: 2 \/ 3 件/);
   });
 });
 
 test("公開想定で noscript の外に本体リンクがあれば成功する（#334）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<noscript>x</noscript>${REPO_LINK}`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -504,22 +509,20 @@ test("公開想定で noscript の外に本体リンクがあれば成功する�
 test("公開想定で未終端 noscript 内だけの本体リンクは数えず失敗する（#405）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<noscript>${REPO_LINK}`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /次のページに本体リンクがありません/);
+    assert.match(result.stderr, /index\.html: 2 \/ 3 件/);
   });
 });
 
 test("公開想定で未終端 noscript の前に本体リンクがあれば成功する（#405）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `${REPO_LINK}<noscript>x`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -591,8 +594,7 @@ const QUOTED_GT_ANCHOR = `<a title="a>b" href="${REPO_URL}">x</a>`;
 
 test("公開想定で引用符内の > の後ろにある実 href も数える（#314）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
-    writeDistHtml(tmp, "index.html", QUOTED_GT_ANCHOR);
-    writeDistHtml(tmp, "404.html", QUOTED_GT_ANCHOR);
+    writePages(tmp, QUOTED_GT_ANCHOR);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -628,8 +630,7 @@ test("非公開想定で属性値内の <template> の後ろにある実リン�
 
 test("公開想定で属性値内の <template> の後ろにある実リンクも数える（#316）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
-    writeDistHtml(tmp, "index.html", QUOTED_TEMPLATE_ATTR);
-    writeDistHtml(tmp, "404.html", QUOTED_TEMPLATE_ATTR);
+    writePages(tmp, QUOTED_TEMPLATE_ATTR);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -643,8 +644,7 @@ const FAKE_ANCHOR_IN_ATTR = `<div title="<a href=${REPO_URL}>">plain text</div>`
 
 test("公開想定で別要素の属性値内の疑似リンクは数えず失敗する（#322）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
-    writeDistHtml(tmp, "index.html", FAKE_ANCHOR_IN_ATTR);
-    writeDistHtml(tmp, "404.html", FAKE_ANCHOR_IN_ATTR);
+    writePages(tmp, FAKE_ANCHOR_IN_ATTR);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -667,8 +667,7 @@ test("非公開想定で別要素の属性値内の疑似リンクは流出と�
 test("別要素の属性値内に疑似リンクがあっても後ろの実リンクは数える（#322）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `${FAKE_ANCHOR_IN_ATTR}${REPO_LINK}`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -687,8 +686,7 @@ for (const [label, prefix, status] of [
   test(`公開想定で href 先頭が${label}なら終了コードは ${status}（#617）`, async () => {
     await withTmpDir("check-repo-gate-", async (tmp) => {
       const html = `<a href="${prefix}https://github.com/keroway/code-tactics">x</a>`;
-      writeDistHtml(tmp, "index.html", html);
-      writeDistHtml(tmp, "404.html", html);
+      writePages(tmp, html);
       const result = runScript(SCRIPT, {
         cwd: tmp,
         env: { PUBLIC_REPO_PUBLIC: "true" },
@@ -717,8 +715,8 @@ for (const [suffix, isRepo] of [
     test(`${mode}想定で本体 URL の末尾が ${JSON.stringify(suffix)} なら終了コードは ${status}（#621）`, async () => {
       await withTmpDir("check-repo-gate-", async (tmp) => {
         const html = `<a href="https://github.com/keroway/code-tactics${suffix}">x</a>`;
-        writeDistHtml(tmp, "index.html", html);
-        writeDistHtml(tmp, "404.html", html);
+        if (mode === "公開") writePages(tmp, html);
+        else writeDistHtml(tmp, "index.html", html);
         const result = runScript(SCRIPT, { cwd: tmp, ...options });
         assert.equal(result.status, status, result.stderr);
       });
@@ -739,8 +737,8 @@ for (const [label, hyphen, isRepo] of [
     test(`${mode}想定で本体 URL のハイフンが ${label} なら終了コードは ${status}（#628）`, async () => {
       await withTmpDir("check-repo-gate-", async (tmp) => {
         const html = `<a href="https://github.com/keroway/code${hyphen}tactics">x</a>`;
-        writeDistHtml(tmp, "index.html", html);
-        writeDistHtml(tmp, "404.html", html);
+        if (mode === "公開") writePages(tmp, html);
+        else writeDistHtml(tmp, "index.html", html);
         const result = runScript(SCRIPT, { cwd: tmp, ...options });
         assert.equal(result.status, status, result.stderr);
       });
@@ -751,8 +749,7 @@ for (const [label, hyphen, isRepo] of [
 test("template や script の外にある実リンクは数える（#301）", async () => {
   await withTmpDir("check-repo-gate-", async (tmp) => {
     const html = `<template>x</template>${REPO_LINK}<script>var a = 1;</script>`;
-    writeDistHtml(tmp, "index.html", html);
-    writeDistHtml(tmp, "404.html", html);
+    writePages(tmp, html);
     const result = runScript(SCRIPT, {
       cwd: tmp,
       env: { PUBLIC_REPO_PUBLIC: "true" },

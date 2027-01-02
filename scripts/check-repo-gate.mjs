@@ -79,14 +79,16 @@ function findHrefValue(attributes) {
   return undefined;
 }
 
-// 公開時に本体リンクを持つべきページ（dist/ 相対）。
-// SiteFooter / FooterCta は全ページ共通だが、トップページと 404 は
-// astro.config.mjs の base 設定に関わらずこのパスに出力される
+// 公開時に本体リンクを持つべきページ（dist/ 相対）と、その GitHub CTA の数（#633）。
+// index.html は HeroSection / FooterCta / SiteFooter の 3 か所、404.html は
+// 独自の CTA 1 か所。1 か所だけ「準備中」のまま残る・消える回帰を検出するため、
+// 有無ではなく下限件数で見る。CTA を増減したらここも更新する。
+// 出力パスは astro.config.mjs の base 設定に依存しない
 // （check-sitemap.mjs の EXPECTED_PAGES と同じ前提）。
-const REQUIRED_PUBLIC_FILES = ["index.html", "404.html"];
+const REQUIRED_PUBLIC_LINKS = { "index.html": 3, "404.html": 1 };
 
 // dist/ のファイルパスは走査元 DIST_DIR からの相対パスなので、
-// REQUIRED_PUBLIC_FILES と比較できるよう DIST_DIR プレフィックスを剥がす。
+// REQUIRED_PUBLIC_LINKS と比較できるよう DIST_DIR プレフィックスを剥がす。
 function relativeToDist(file) {
   return file.startsWith(`${DIST_DIR}/`)
     ? file.slice(DIST_DIR.length + 1)
@@ -122,7 +124,7 @@ const repoIsPublic = process.env.PUBLIC_REPO_PUBLIC === "true";
 const hits = [];
 const baseFiles = [];
 const requiredFileHits = new Map(
-  REQUIRED_PUBLIC_FILES.map((name) => [name, 0])
+  Object.keys(REQUIRED_PUBLIC_LINKS).map((name) => [name, 0])
 );
 let htmlCount = 0;
 
@@ -179,17 +181,21 @@ if (repoIsPublic && hits.length === 0) {
   process.exit(1);
 }
 
-// 全体では 1 件以上あっても、特定ページ（トップ / 404）だけ CTA が
-// 欠落している部分欠落を見逃さないための個別チェック（#231）。
+// 全体では 1 件以上あっても、特定ページや特定の CTA だけが欠落している
+// 部分欠落を見逃さないための個別チェック（#231, #633）。
 if (repoIsPublic) {
-  const missingFiles = REQUIRED_PUBLIC_FILES.filter(
-    (name) => requiredFileHits.get(name) === 0
+  const shortFiles = Object.entries(REQUIRED_PUBLIC_LINKS).filter(
+    ([name, expected]) => requiredFileHits.get(name) < expected
   );
-  if (missingFiles.length > 0) {
+  if (shortFiles.length > 0) {
     console.error(
-      "PUBLIC_REPO_PUBLIC=true ですが、次のページに本体リンクがありません。"
+      "PUBLIC_REPO_PUBLIC=true ですが、次のページの本体リンクが足りません。"
     );
-    for (const name of missingFiles) console.error(`  ${DIST_DIR}/${name}`);
+    for (const [name, expected] of shortFiles) {
+      console.error(
+        `  ${DIST_DIR}/${name}: ${requiredFileHits.get(name)} / ${expected} 件`
+      );
+    }
     process.exit(1);
   }
 }
