@@ -318,6 +318,22 @@ try {
       throw new Error("no-JS mobile: section links are not usable");
     }
     console.log("no-JS mobile: nav links visible, no dead menu toggle");
+
+    // JS 無効では js-fade が付かず、本文は常に可視 (#634)。
+    const opacities = await noJsPage
+      .locator("[data-animate]")
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
+    if (opacities.length === 0) {
+      throw new Error("no-JS mobile: no [data-animate] elements found");
+    }
+    if (opacities.some((opacity) => opacity !== "1")) {
+      throw new Error(
+        `no-JS mobile: [data-animate] content is hidden (opacity: ${opacities.join(", ")})`
+      );
+    }
+    console.log(
+      `no-JS mobile: ${opacities.length} [data-animate] sections visible`
+    );
   } finally {
     await noJsContext.close();
   }
